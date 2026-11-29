@@ -1,8 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { EquipmentSnapshot, InspectionRecord, PointId } from './domain/types'
+import type { EquipmentSnapshot, PointId } from './domain/types'
+import type { InspectionRecordV2 as InspectionRecord } from './domain/inspectionV2'
 import { POINT_IDS } from './domain/inspections'
 import { equipmentRepository } from './services/equipmentRepository'
-import { inspectionRepository, INSPECTION_STORAGE_KEY } from './services/inspectionRepository'
+import { demoInspectionRepository as inspectionRepository } from './services/demoInspectionRepository'
+import { INSPECTION_STORAGE_KEY_V2 as INSPECTION_STORAGE_KEY } from './services/inspectionRepositoryV2'
 import { Icon } from './components/Icon'
 import { COMPACT_NAV_QUERY, useMediaQuery } from './hooks/useMediaQuery'
 import styles from './App.module.css'
@@ -38,6 +40,7 @@ export default function App() {
   const [criteriaOpen, setCriteriaOpen] = useState(false)
   const [inspectionPoint, setInspectionPoint] = useState<PointId | null>(null)
   const [saved, setSaved] = useState<InspectionRecord | null>(null)
+  const [editing, setEditing] = useState<InspectionRecord | null>(null)
   const history = useSyncExternalStore(inspectionRepository.subscribe, inspectionRepository.getSnapshot)
   useEffect(() => {
     let cancelled = false
@@ -78,9 +81,31 @@ export default function App() {
   const openCriteria = useCallback(() => setCriteriaOpen(true), [])
   const closeCriteria = useCallback(() => setCriteriaOpen(false), [])
   const navigatePoint = useCallback((id: PointId) => { window.location.hash = `/diagnosis/${id}` }, [])
-  const navigateHistory = useCallback((id: PointId, record?: string) => { window.location.hash = `/history?point=${id}${record ? `&record=${encodeURIComponent(record)}` : ''}` }, [])
-  const inspect = useCallback((id: PointId) => { setSaved(null); setInspectionPoint(id) }, [])
-  const onSaved = useCallback((record: InspectionRecord) => { setInspectionPoint(null); setSaved(record) }, [])
+  const navigateHistory = useCallback((id: PointId | null, record?: string) => {
+    const params = new URLSearchParams()
+    if (id) params.set('point', id)
+    if (record) params.set('record', record)
+    window.location.hash = `/history${params.size ? `?${params.toString()}` : ''}`
+  }, [])
+  const inspect = useCallback((id: PointId) => {
+    setSaved(null)
+    setEditing(null)
+    setInspectionPoint(id)
+  }, [])
+  const edit = useCallback((record: InspectionRecord) => {
+    setSaved(null)
+    setEditing(record)
+    setInspectionPoint(record.pointId ?? 'blade')
+  }, [])
+  const closeInspection = useCallback(() => {
+    setInspectionPoint(null)
+    setEditing(null)
+  }, [])
+  const onSaved = useCallback((record: InspectionRecord) => {
+    setInspectionPoint(null)
+    setEditing(null)
+    setSaved(record)
+  }, [])
   return <div className={styles.app}>
     <a className="skip-link" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>본문으로 이동</a>
     <aside className={styles.sidebar} aria-label="주 메뉴">
@@ -100,11 +125,11 @@ export default function App() {
         {history.error && <p className="error-notice" role="alert">{history.error}</p>}
         {saved && <div className="save-notice" role="status"><span>점검 기록을 이 브라우저에 저장했습니다.</span><button className="text-button" onClick={() => { navigateHistory(saved.pointId, saved.id); setSaved(null) }}>저장 이력 보기</button><button className="icon-button" aria-label="저장 알림 닫기" onClick={() => setSaved(null)}><Icon name="close" size={16} /></button></div>}
         {error ? <div role="alert" className="loading">데이터를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</div> : !snapshot ? <div role="status" className="loading">설비 데이터를 불러오는 중입니다.</div> : <Suspense fallback={<div role="status" className="loading">화면을 불러오는 중입니다.</div>}>
-          {route.page === 'diagnosis' ? <DiagnosisPage key={route.pointId} point={snapshot.points.find((point) => point.id === route.pointId)!} points={snapshot.points} records={history.records} capturedAt={snapshot.capturedAt} onSelect={navigatePoint} onBack={() => { setSelected(route.pointId); window.location.hash = '/' }} onInspect={inspect} onHistory={navigateHistory} /> : route.page === 'history' ? <HistoryPage key={`${route.pointId}:${route.recordId ?? ''}`} points={snapshot.points} records={history.records} initialPoint={route.pointId} initialRecord={route.recordId} onInspect={inspect} onDiagnosis={navigatePoint} /> : <OverviewPage snapshot={snapshot} selected={selected} records={history.records} onSelect={setSelected} onNavigate={navigatePoint} onOpenCriteria={openCriteria} onHistory={navigateHistory} />}
+          {route.page === 'diagnosis' ? <DiagnosisPage key={route.pointId} point={snapshot.points.find((point) => point.id === route.pointId)!} points={snapshot.points} records={history.records} capturedAt={snapshot.capturedAt} onSelect={navigatePoint} onBack={() => { setSelected(route.pointId); window.location.hash = '/' }} onInspect={inspect} onHistory={navigateHistory} /> : route.page === 'history' ? <HistoryPage key={`${route.pointId}:${route.recordId ?? ''}`} points={snapshot.points} records={history.records} initialPoint={route.pointId} initialRecord={route.recordId} onInspect={inspect} onDiagnosis={navigatePoint} onEdit={edit} /> : <OverviewPage snapshot={snapshot} selected={selected} records={history.records} onSelect={setSelected} onNavigate={navigatePoint} onOpenCriteria={openCriteria} onHistory={navigateHistory} />}
         </Suspense>}
       </main>
     </div>
     {criteriaOpen && <Suspense fallback={null}><CriteriaDialog onClose={closeCriteria} /></Suspense>}
-    {inspectionPoint && snapshot && <Suspense fallback={<div className="modal-loading" role="status">점검 입력을 불러오는 중입니다.</div>}><InspectionModal points={snapshot.points} initialPoint={inspectionPoint} onClose={() => setInspectionPoint(null)} onSaved={onSaved} /></Suspense>}
+    {inspectionPoint && snapshot && <Suspense fallback={<div className="modal-loading" role="status">점검 입력을 불러오는 중입니다.</div>}><InspectionModal points={snapshot.points} initialPoint={inspectionPoint} record={editing ?? undefined} onClose={closeInspection} onSaved={onSaved} onDeleted={closeInspection} /></Suspense>}
   </div>
 }

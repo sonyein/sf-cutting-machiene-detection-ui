@@ -3,7 +3,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
-import { inspectionRepository, INSPECTION_STORAGE_KEY } from '../src/services/inspectionRepository'
+import { demoInspectionRepository as inspectionRepository } from '../src/services/demoInspectionRepository'
+import { INSPECTION_STORAGE_KEY_V2 as INSPECTION_STORAGE_KEY } from '../src/services/inspectionRepositoryV2'
+import { seedPdfRecords, seedPaginationRecords } from './inspectionFixtures'
 import { sensorRepository } from '../src/services/sensorRepository'
 import { extractSignalFeatures, signalWindow } from '../src/domain/signal'
 
@@ -100,72 +102,311 @@ describe('상세 진단과 점검 이력 사용자 흐름', () => {
     expect(container.textContent).toContain('계산 불가')
     expect(container.textContent).toContain('현재 예시 HI0.78')
   })
-  it('입력 검증 후 저장하고 이력 및 새로 렌더링한 화면에서 기록을 찾는다', async () => {
-    await route('/diagnosis/blade'); await act(async () => { button('점검 결과 입력').click() })
-    await act(async () => { button('기록 저장').click() })
-    expect(container.querySelector('#error-cause')?.textContent).toContain('2자 이상')
-    expect(document.activeElement?.id).toBe('inspection-cause')
-    expect(window.localStorage.getItem(INSPECTION_STORAGE_KEY)).toBeNull()
+  it('필수 항목 검증 후 저장하고 HI 및 이력을 유지한다', async () => {
+    await route('/diagnosis/blade')
+
+    await act(async () => {
+      button('점검 결과 입력').click()
+    })
+
+    expect(
+      container.querySelector(
+        'dialog [role="tab"][aria-selected="true"]',
+      )?.textContent,
+    ).toBe('PDF 자동 입력')
+
+    await act(async () => {
+      button('직접 입력').click()
+    })
+
+    await act(async () => {
+      button('기록 저장').click()
+    })
+
+    expect(
+      container.querySelector('#message-startedAt')?.textContent,
+    ).toContain('시작 시각')
+
+    expect(
+      container.querySelector('#message-assignee')?.textContent,
+    ).toContain('담당자')
+
+    expect(document.activeElement?.id).toBe(
+      'inspection-startedAt',
+    )
+
+    expect(
+      window.localStorage.getItem(INSPECTION_STORAGE_KEY),
+    ).toBeNull()
+
+    await change('#inspection-inspectedOn', '2026-11-27')
+    await change('#inspection-startedAt', '08:30')
+    await change('#inspection-endedAt', '09:00')
+    await change('#inspection-assignee', '이민수')
+    await change('#inspection-downtimeType', 'fault')
     await change('#inspection-cause', '커팅날 마모 재확인')
     await change('#inspection-action', '커팅날 교체 및 체결 확인')
-    await act(async () => { container.querySelector<HTMLTextAreaElement>('#inspection-action')!.focus() })
-    await change('#inspection-action', '커팅날 교체 및 체결 확인 완료')
-    expect(document.activeElement?.id).toBe('inspection-action')
+
+    await act(async () => {
+      container.querySelector<HTMLTextAreaElement>(
+        '#inspection-action',
+      )!.focus()
+    })
+
+    await change(
+      '#inspection-action',
+      '커팅날 교체 및 체결 확인 완료',
+    )
+
+    expect(document.activeElement?.id).toBe(
+      'inspection-action',
+    )
+
     await change('#inspection-result', '진동 감소 확인')
-    await change('#inspection-hiAfter', '0.19')
-    await change('#inspection-notes', '다음 점검 때 절삭면 재확인')
-    await act(async () => { button('기록 저장').click() })
+
+    await act(async () => {
+      button('기록 저장').click()
+    })
+
     expect(container.querySelector('dialog')).toBeNull()
-    expect(container.textContent).toContain('점검 기록을 이 브라우저에 저장했습니다.')
-    expect(JSON.parse(window.localStorage.getItem(INSPECTION_STORAGE_KEY)!).records).toHaveLength(13)
-    await act(async () => { button('저장 이력 보기').click(); await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(container.querySelector('h1')?.textContent).toBe('점검 이력')
-    expect(container.querySelector('[aria-label="점검 상세 정보"]')?.textContent).toContain('다음 점검 때 절삭면 재확인')
-    expect(container.querySelector('[aria-label="점검 상세 정보"]')?.textContent).toContain('저장 시 HI')
-    expect(container.querySelector('[aria-label="점검 상세 정보"]')?.textContent).toContain('점검 일자의 실측값이 아닙니다.')
-    await act(async () => { root.unmount(); inspectionRepository.refresh(); root = createRoot(container); root.render(<App />) })
-    expect(container.textContent).toContain('커팅날 마모 재확인')
+
+    expect(container.textContent).toContain(
+      '점검 기록을 이 브라우저에 저장했습니다.',
+    )
+
+    const stored = JSON.parse(
+      window.localStorage.getItem(
+        INSPECTION_STORAGE_KEY,
+      )!,
+    )
+
+    expect(stored.records).toHaveLength(3)
+
+    const saved = stored.records.find(
+      (record: { assignee: string }) =>
+        record.assignee === '이민수',
+    )
+
+    expect(saved.hiBefore).toBe(0.78)
+    expect(saved.hiAfter).toBe(0.23)
+
+    await act(async () => {
+      button('저장 이력 보기').click()
+      await new Promise(
+        (resolve) => setTimeout(resolve, 0),
+      )
+    })
+
+    expect(
+      container.querySelector('h1')?.textContent,
+    ).toBe('점검 이력')
+
+    const detail = container.querySelector(
+      '[aria-label="점검 상세 정보"]',
+    )!
+
+    expect(detail.textContent).toContain('이민수')
+    expect(detail.textContent).toContain('비가동 직전 HI')
+    expect(detail.textContent).toContain('0.78')
+    expect(detail.textContent).toContain('0.23')
+
+    await act(async () => {
+      root.unmount()
+      inspectionRepository.refresh()
+      root = createRoot(container)
+      root.render(<App />)
+    })
+
+    expect(container.textContent).toContain(
+      '커팅날 마모 재확인',
+    )
+
     await route('/')
-    expect(container.querySelector('[aria-live="polite"]')?.textContent).toContain('커팅날 교체 및 체결 확인 완료')
+
+    expect(
+      container.querySelector(
+        '[aria-live="polite"]',
+      )?.textContent,
+    ).toContain('커팅날 교체 및 체결 확인 완료')
   })
   it('날짜·지점 필터와 빈 결과, 잘못된 기간, 페이지 이동이 동작한다', async () => {
     await route('/history')
-    expect(container.textContent).toContain('1–8 / 12건')
-    await act(async () => { button('다음').click() }); expect(container.textContent).toContain('9–12 / 12건')
-    await change('[aria-label="이력 진단 지점 필터"]', 'blade')
-    await change('[aria-label="이력 시작일"]', '2026-09-14'); await change('[aria-label="이력 종료일"]', '2026-10-07')
-    expect(container.textContent).toContain('1–2 / 2건')
-    await change('[aria-label="이력 시작일"]', '2026-10-08')
-    expect(container.textContent).toContain('시작일은 종료일보다 늦을 수 없습니다.')
-    await change('[aria-label="이력 종료일"]', '2026-10-13')
-    expect(container.textContent).toContain('조건에 맞는 점검 기록이 없습니다.')
-    await act(async () => { button('초기화').click() }); expect(container.textContent).toContain('1–8 / 12건')
+
+    expect(container.textContent).toContain(
+      '1–2 / 2건',
+    )
+
+    await act(async () => {
+      await seedPaginationRecords()
+    })
+
+    expect(container.textContent).toContain(
+      '1–8 / 12건',
+    )
+
+    await act(async () => {
+      button('다음').click()
+    })
+
+    expect(container.textContent).toContain(
+      '9–12 / 12건',
+    )
+
+    await change(
+      '[aria-label="이력 진단 지점 필터"]',
+      'blade',
+    )
+
+    await change(
+      '[aria-label="이력 시작일"]',
+      '2026-11-15',
+    )
+
+    await change(
+      '[aria-label="이력 종료일"]',
+      '2026-11-20',
+    )
+
+    expect(container.textContent).toContain(
+      '1–2 / 2건',
+    )
+
+    await change(
+      '[aria-label="이력 시작일"]',
+      '2026-11-21',
+    )
+
+    expect(container.textContent).toContain(
+      '시작일은 종료일보다 늦을 수 없습니다.',
+    )
+
+    await change(
+      '[aria-label="이력 종료일"]',
+      '2026-11-29',
+    )
+
+    expect(container.textContent).toContain(
+      '조건에 맞는 점검 기록이 없습니다.',
+    )
+
+    await act(async () => {
+      button('초기화').click()
+    })
+
+    expect(container.textContent).toContain(
+      '1–8 / 12건',
+    )
   })
-  it('유사 사례와 조치 가이드의 근거 기록을 실제로 선택한다', async () => {
-    await route('/history?point=blade&record=example-1')
-    const original = container.querySelector('[aria-label="점검 상세 정보"]')!
-    expect(container.querySelector('#history-tab-details')?.getAttribute('aria-selected')).toBe('true')
-    expect(container.querySelector('#similar-heading')).toBeNull(); expect(container.querySelector('#guide-heading')).toBeNull()
-    expect(container.querySelectorAll('[role="tabpanel"]')).toHaveLength(1)
-    await act(async () => { button('유사 사례').click() })
-    expect(original.textContent).toContain('일치 키워드 · 마모')
-    expect(container.querySelector('#guide-heading')).toBeNull()
-    const related = container.querySelector<HTMLButtonElement>('#similar-heading + p + button')!
-    await act(async () => { related.click() })
-    expect(original.textContent).toContain('2026.09.14')
-    expect(container.querySelector('#history-tab-details')?.getAttribute('aria-selected')).toBe('true')
-    expect(container.querySelector('#similar-heading')).toBeNull()
-    await act(async () => { button('조치 참고').click() })
-    expect(original.textContent).toContain('모델이 생성한 권장 조치가 아니며')
-    await act(async () => { button('근거 기록 보기').click() })
-    expect(original.textContent).toContain('2026.10.07')
-    expect(container.querySelector('#history-tab-details')?.getAttribute('aria-selected')).toBe('true')
-    expect(container.querySelector('#guide-heading')).toBeNull()
-    await act(async () => { button('조치 참고').click() })
-    await act(async () => { button('근거 기록 보기').click() })
-    expect(container.querySelector('#history-tab-details')?.getAttribute('aria-selected')).toBe('true')
+  it('이전 날짜 유사 사례와 조치 근거 기록을 실제로 선택한다', async () => {
+    await act(async () => {
+      await seedPdfRecords()
+    })
+
+    const latest =
+      inspectionRepository.getSnapshot().records.find(
+        (record) =>
+          record.demoKey === 'demo-pdf-03',
+      )!
+
+    await route(
+      `/history?point=blade&record=${latest.id}`,
+    )
+
+    const detail = container.querySelector(
+      '[aria-label="점검 상세 정보"]',
+    )!
+
+    expect(
+      container.querySelector(
+        '#history-tab-details',
+      )?.getAttribute('aria-selected'),
+    ).toBe('true')
+
+    expect(
+      container.querySelectorAll('[role="tabpanel"]'),
+    ).toHaveLength(1)
+
+    await act(async () => {
+      button('유사 사례').click()
+    })
+
+    expect(detail.textContent).toContain(
+      '일치 키워드: 마모, 진동',
+    )
+
+    expect(detail.textContent).toContain(
+      'HI 0.82 → 0.25',
+    )
+
+    expect(detail.textContent).toContain(
+      'HI 0.71 → 0.32',
+    )
+
+    expect(
+      detail.querySelectorAll('[role="tabpanel"] button'),
+    ).toHaveLength(2)
+
+    await act(async () => {
+      button('조치 참고').click()
+    })
+
+    expect(detail.textContent).toContain(
+      '커팅날 교체',
+    )
+
+    expect(detail.textContent).toContain(
+      '커팅날 체결 상태 재조정',
+    )
+
+    const evidence = [
+      ...detail.querySelectorAll('button'),
+    ].find((item) =>
+      item.textContent?.includes('2026-11-20'),
+    )!
+
+    await act(async () => {
+      evidence.click()
+    })
+
+    expect(detail.textContent).toContain('11월 20일')
+
+    expect(
+      container.querySelector(
+        '#history-tab-details',
+      )?.getAttribute('aria-selected'),
+    ).toBe('true')
+
+    await act(async () => {
+      button('유사 사례').click()
+    })
+
+    expect(
+      detail.querySelectorAll('[role="tabpanel"] button'),
+    ).toHaveLength(1)
+
+    const related =
+      detail.querySelector<HTMLButtonElement>(
+        '[role="tabpanel"] button',
+      )!
+
+    await act(async () => {
+      related.click()
+    })
+
+    expect(detail.textContent).toContain('11월 15일')
+
+    await act(async () => {
+      button('조치 참고').click()
+    })
+
+    expect(detail.textContent).toContain(
+      '참고할 과거 완료 또는 개선 기록이 없습니다.',
+    )
   })
   it('이력 탭의 방향키 탐색과 목록·필터 변경 시 상세 기록 초기화가 동작한다', async () => {
+    await act(async () => {
+      await seedPdfRecords()
+    })
     await route('/history')
     const details = container.querySelector<HTMLButtonElement>('#history-tab-details')!
     await act(async () => { details.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
@@ -182,13 +423,36 @@ describe('상세 진단과 점검 이력 사용자 흐름', () => {
     expect(container.querySelector('[aria-label="점검 상세 정보"] h2')?.textContent).toBe('유압 / 프레스')
   })
   it('저장 실패 시 입력을 유지하고 성공으로 표시하지 않는다', async () => {
-    await route('/diagnosis/motor'); await act(async () => { button('점검 결과 입력').click() })
+    await route('/diagnosis/motor')
+
+    await act(async () => {
+      button('점검 결과 입력').click()
+    })
+
+    await act(async () => {
+      button('직접 입력').click()
+    })
+
+    await change(
+      '#inspection-inspectedOn',
+      '2026-11-27',
+    )
+
+    await change(
+      '#inspection-startedAt',
+      '08:00',
+    )
+
+    await change(
+      '#inspection-assignee',
+      '테스트 담당자',
+    )
     await change('#inspection-cause', '베어링 상태 확인'); await change('#inspection-action', '베어링 윤활'); await change('#inspection-result', '진동 감소')
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
     await act(async () => { button('기록 저장').click() })
     expect(container.querySelector('dialog[open]')).not.toBeNull()
     expect(container.querySelector<HTMLTextAreaElement>('#inspection-action')?.value).toBe('베어링 윤활')
     expect(container.querySelector('dialog [role="alert"]')?.textContent).toContain('저장하지 못했습니다')
-    expect(inspectionRepository.getSnapshot().records).toHaveLength(12)
+    expect(inspectionRepository.getSnapshot().records).toHaveLength(2)
   })
 })

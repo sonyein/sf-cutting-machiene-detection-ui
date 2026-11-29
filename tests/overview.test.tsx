@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
-import { inspectionRepository } from '../src/services/inspectionRepository'
+import { demoInspectionRepository as inspectionRepository } from '../src/services/demoInspectionRepository'
 
 vi.mock('../src/components/HealthTrend', () => ({ default: ({ period }: { period: string }) => <div data-testid="trend" data-period={period}>HI 추이 테스트</div> }))
 vi.mock('../src/components/SensorChart', () => ({ default: () => <div>가상 원신호</div> }))
@@ -55,12 +55,12 @@ describe('설비 전체 진단 화면의 사용자 흐름', () => {
     expect(detail.querySelector('h3')?.textContent).toBe('모터 / 회전체')
     expect(detail.textContent).toContain('진동 RMS·모터 전류는 예시 정상 범위')
     expect(detail.textContent).toContain('0.23')
-    expect(detail.textContent).toContain('베어링 윤활')
+    expect(detail.textContent).toContain('기록 없음')
     await act(async () => { button('유압 / 프레스').click() })
     expect(detail.querySelector('h3')?.textContent).toBe('유압 / 프레스')
     expect(detail.textContent).toContain('압력 변동 폭이 예시 기준보다 높음')
     expect(detail.textContent).toContain('0.46')
-    expect(detail.textContent).toContain('유압 오일 보충')
+    expect(detail.textContent).toContain('기록 없음')
     expect(container.querySelector('button[aria-label^="2 유압"]')?.getAttribute('aria-pressed')).toBe('true')
     expect(motorPin.getAttribute('aria-pressed')).toBe('false')
   })
@@ -83,7 +83,7 @@ describe('설비 전체 진단 화면의 사용자 흐름', () => {
     expect(button('7일').getAttribute('aria-pressed')).toBe('true')
     expect(button('24시간').getAttribute('aria-pressed')).toBe('false')
     expect(container.querySelector('[data-testid="trend"]')?.getAttribute('data-period')).toBe('7d')
-    expect(container.textContent).toContain('2026.10.06 09:30–10.13 09:30 (KST)')
+    expect(container.textContent).toContain('2026.11.22 09:30–11.29 09:30 (KST)')
   })
 
   it('HI 기준 모달을 열고 닫는다', async () => {

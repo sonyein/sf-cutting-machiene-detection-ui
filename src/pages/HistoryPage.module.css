@@ -92,3 +92,92 @@
   .detailHeading h2, .relatedRecord, .guideItem { overflow-wrap: anywhere; }
   .pagination { flex-wrap: wrap; gap: 8px 16px; }
 }
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.headerActions > button {
+  height: 42px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.resetButton {
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+  justify-content: center;
+  color: #8b95a1;
+}
+
+.resetButton:hover {
+  color: #3182f6;
+}
+
+.recordTime {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.originalText {
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.originalText p {
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+
+.dateColumn {
+  width: 110px;
+}
+
+@media(max-width: 600px) {
+  .dateColumn {
+    width: 70px;
+  }
+
+  .heading > .headerActions {
+    flex: 0 0 auto;
+  }
+
+  .headerActions > button {
+    font-size: 12px;
+  }
+
+  .recordTime {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+.hiComparison {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+}
+
+.hiComparison > div {
+  align-items: center;
+}
+
+.hiComparison > .historyDelta {
+  justify-content: center;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.historyDelta small {
+  font-size: 11px;
+  font-weight: 400;
+}

@@ -7,7 +7,7 @@ import SensorChart from '../src/components/SensorChart'
 import HealthTrend from '../src/components/HealthTrend'
 import { sensorRepository } from '../src/services/sensorRepository'
 import { equipmentRepository } from '../src/services/equipmentRepository'
-import { mockEquipment } from '../src/data/mockEquipment'
+import { demoEquipment as mockEquipment, SAMPLE_INTERVAL } from '../src/data/demoScenario'
 import { signalWindow } from '../src/domain/signal'
 
 type LineProps = { data: ChartData<'line'>; options: ChartOptions<'line'>; 'aria-label'?: string }
@@ -41,6 +41,17 @@ it('HI 차트는 선택 기간의 실제 시작·기준 시각을 축 경계로 
   for (const period of ['8h', '24h', '7d'] as const) {
     await act(async () => { root.render(<HealthTrend points={mockEquipment.points} selected="blade" period={period} />) })
     const readings = equipmentRepository.getHealthTrend('blade', period)
+
+    expect(plotted.data.datasets[0].data).toEqual(
+      readings.map((r) => ({
+        x: r.timestamp,
+        y: r.value,
+      })),
+    )
+
+    expect(plotted.data.datasets[0].spanGaps).toBe(
+      SAMPLE_INTERVAL,
+    )
     const start = readings[0].timestamp, end = Date.parse(mockEquipment.capturedAt)
     expect(plotted.options.scales?.x?.min).toBe(start); expect(plotted.options.scales?.x?.max).toBe(end)
     expect(plotted.options.scales?.y?.min).toBe(0); expect(plotted.options.scales?.y?.max).toBe(1)

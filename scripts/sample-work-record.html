@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>2026년 11월 작업기록</title>
+
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 16mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      color: #222;
+      font-family: "Malgun Gothic", sans-serif;
+      font-size: 12px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 24px;
+      margin: 16px 0 24px;
+    }
+
+    .info {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    th, td {
+      border: 1px solid #555;
+      padding: 12px 10px;
+      line-height: 1.7;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+
+    th {
+      background: #eeeeee;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    td {
+      height: 64px;
+      vertical-align: middle;
+    }
+
+    td:nth-child(1),
+    td:nth-child(2),
+    td:nth-child(5) {
+      text-align: center;
+    }
+
+    .note {
+      margin-top: 16px;
+      color: #666;
+      font-size: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>2026년 11월 작업기록</h1>
+
+  <div class="info">
+    <span>공정: 절단 공정</span>
+    <span>설비: 커팅기 01</span>
+  </div>
+
+  <table>
+    <colgroup>
+      <col style="width: 9%">
+      <col style="width: 17%">
+      <col style="width: 39%">
+      <col style="width: 23%">
+      <col style="width: 12%">
+    </colgroup>
+
+    <thead>
+      <tr>
+        <th>일자</th>
+        <th>비가동시간</th>
+        <th>비가동 내역</th>
+        <th>조치내역</th>
+        <th>담당자</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      <tr>
+        <td>11/23</td>
+        <td>09:10~09:35</td>
+        <td>유압 압력 저하 확인 후 오일 보충</td>
+        <td></td>
+        <td>김현우</td>
+      </tr>
+
+      <tr>
+        <td>11/25</td>
+        <td>10:30~11:00</td>
+        <td>이송 위치 편차 발생</td>
+        <td>가이드 재정렬</td>
+        <td>박지훈</td>
+      </tr>
+
+      <tr>
+        <td>11/27</td>
+        <td>08:30~09:00</td>
+        <td>절삭 중 진동 증가, 커팅날 마모 확인 후 교체</td>
+        <td></td>
+        <td>이민수</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="note">
+    스마트팩토리 수업 프로젝트 시연용 가상 작업기록입니다.
+    실제 작업자 및 설비의 기록이 아닙니다.
+  </p>
+</body>
+</html>

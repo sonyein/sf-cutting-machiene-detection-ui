@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import type { EquipmentSnapshot, InspectionRecord, PointId, TrendPeriod } from '../domain/types'
+import type { EquipmentSnapshot, PointId, TrendPeriod } from '../domain/types'
+import type { InspectionRecordV2 as InspectionRecord } from '../domain/inspectionV2'
 import { classifyHealth, countHealthStates, HEALTH_ORDER, HEALTH_STATES, overallHealth } from '../domain/health'
 import { Icon } from '../components/Icon'
 import { StatusBadge } from '../components/StatusBadge'
@@ -35,7 +36,7 @@ export default function OverviewPage({ snapshot, selected, records, onSelect, on
     <dl className={styles.detailFields}>
       <div className={styles.detailField}><dt>판단 근거</dt><dd>{overviewGuidance[point.id].evidence.map((reason) => <p key={reason}>{reason}</p>)}</dd></div>
       <div className={styles.detailField}><dt>권장 조치</dt><dd>{overviewGuidance[point.id].action}</dd></div>
-      <div className={`${styles.detailField} ${styles.inspectionField}`}><dt>최근 점검<span>{!latest ? '기록 없음' : latest.source === 'mock' ? '예시 이력' : '사용자 입력'}</span></dt><dd>{latest ? <><time dateTime={latest.inspectedOn}>{latest.inspectedOn.replaceAll('-', '.')}</time><button className={styles.inspectionLink} onClick={() => onHistory(point.id, latest.id)}>{latest.action}</button><span className={styles.inspectionResult}>조치 후 HI · 기록값 {latest.hiAfter === null ? '미입력' : latest.hiAfter.toFixed(2)}</span></> : '등록된 기록이 없습니다.'}</dd></div>
+      <div className={`${styles.detailField} ${styles.inspectionField}`}><dt>최근 점검<span>{!latest ? '기록 없음' : latest.source === 'mock' ? '예시 이력' : latest.source === 'demo-pdf' || latest.source === 'pdf' ? 'PDF 등록' : '직접 입력'}</span></dt><dd>{latest ? <><time dateTime={latest.inspectedOn}>{latest.inspectedOn.replaceAll('-', '.')}</time><button className={styles.inspectionLink} onClick={() => onHistory(point.id, latest.id)}>{latest.action}</button><span className={styles.inspectionResult}>가동 재개 후 HI {latest.hiAfter === null ? '미수집' : latest.hiAfter.toFixed(2)}</span></> : '등록된 기록이 없습니다.'}</dd></div>
     </dl>
     <div className={styles.detailActions}><button className={`button primary ${styles.detailButton}`} onClick={() => onNavigate(selected)}>상세 진단 보기</button></div>
   </section>
@@ -57,8 +58,37 @@ export default function OverviewPage({ snapshot, selected, records, onSelect, on
       </section>
       <section className={styles.trendPanel} aria-labelledby="trend-heading">
         <div className={styles.chartHeading}><div><h2 id="trend-heading">HI 추이</h2><span>0 정상 → 1 이상</span></div><div className={styles.periodSelector} role="group" aria-label="HI 추이 기간">{(Object.keys(periodLabels) as TrendPeriod[]).map((item) => <button key={item} aria-pressed={period === item} onClick={() => setPeriod(item)}>{periodLabels[item]}</button>)}</div></div>
-        <div className={styles.chartLegend}>{snapshot.points.map((item) => <button key={item.id} onClick={() => onSelect(item.id)} aria-pressed={item.id === selected}><i style={{ background: pointColors[item.id] }} />{item.shortName}</button>)}<span>점선: 상태 경계</span></div>
-        <div className={styles.chartContainer}><Suspense fallback={<div className={styles.chartLoading} role="status">HI 추이를 불러오는 중입니다.</div>}><HealthTrend points={snapshot.points} selected={selected} period={period} /></Suspense></div>
+        <div className={styles.chartLegend}>{snapshot.points.map((item) => <button key={item.id} onClick={() => onSelect(item.id)} aria-pressed={item.id === selected}><i style={{ background: pointColors[item.id] }} />{item.shortName}</button>)}<span>점선: 상태 경계</span>
+<span style={{
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '12px',
+}}>
+  <span>점선: 상태 경계</span>
+
+  <span style={{
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+  }}>
+    <i style={{
+      display: 'inline-block',
+      width: '10px',
+      height: '10px',
+      background: '#FFE4A3',
+    }} />
+    비가동 구간
+  </span>
+</span>
+
+</div>
+        <div className={styles.chartContainer}><Suspense fallback={<div className={styles.chartLoading} role="status">HI 추이를 불러오는 중입니다.</div>}><HealthTrend
+  points={snapshot.points}
+  selected={selected}
+  period={period}
+  records={records}
+  onHistory={onHistory}
+/></Suspense></div>
         <div className={styles.chartFooter}>예시 추이 · <TrendRange pointId={selected} period={period} /></div>
       </section>
       </div>

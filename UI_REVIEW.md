@@ -1,6 +1,6 @@
-# 로컬 UI 수정·검증 결과
+﻿# 로컬 UI 수정·검증 결과
 
-대상: `C:\Users\symply_yi\Documents\2026-2 SF\SF_cutting_machine_detection_UI`의 기존 미커밋 수정본. origin은 사용자가 지정한 `sonyein/sf-cutting-machiene-detection-ui`이다. 적용할 `AGENTS.md`는 발견되지 않았다. 이전 변경과 저장소 어댑터·localStorage 스키마를 보존했고 `sources/` 쓰기, GitHub push·재배포를 수행하지 않았다.
+대상: `C:\Users\symply_yi\Coursework\2026-2 SF\SF_cutting_machine_detection_UI`의 기존 미커밋 수정본. origin은 사용자가 지정한 `sonyein/sf-cutting-machiene-detection-ui`이다. 적용할 `AGENTS.md`는 발견되지 않았다. 이전 변경과 저장소 어댑터·localStorage 스키마를 보존했고 `sources/` 쓰기, GitHub push·재배포를 수행하지 않았다.
 
 ## 변경
 
@@ -33,3 +33,4 @@
 실제 브라우저의 저장→조회→새로고침, Chart.js 캔버스, 네이티브 날짜 입력/모달, 페이지 가로 넘침과 표 내부 스크롤의 픽셀 배치는 확인하지 못했다. 주요 화면 캡처는 생성하지 못했으며 시각 검수를 통과했다고 판단하지 않았다.
 
 최신 빌드는 `http://127.0.0.1:4173/#/history`에서 확인한다. 열려 있던 화면은 새로고침해야 최신 청크가 반영된다. 다음 검수에서는 세 크기의 페이지 오른쪽 경계, 메뉴 닫힘 후 지점 선택 노출, 선택 요약 위치, 목록 왕복, 네 열 표와 긴 원인을 우선 확인한다.
+

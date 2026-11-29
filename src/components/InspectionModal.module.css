@@ -8,3 +8,425 @@
 .footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--border); background: white; position: sticky; bottom: 0; }
 .footer button { height: 42px; border-radius: 8px; min-width: 88px; }
 @media(max-width: 600px) { .twoColumns { grid-template-columns: 1fr; } .body { padding: 16px; } .footer { padding: 16px; } }
+
+.healthPreview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 8px;
+  background: #f9fafb;
+}
+
+.healthPreview > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.healthPreview span {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.healthPreview strong {
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.deleteButton {
+  margin-right: auto;
+  color: var(--red-700);
+}
+
+.deleteConfirm {
+  padding: 16px;
+  border: 1px solid #f3cccc;
+  border-radius: 8px;
+  background: #fff8f8;
+}
+
+.deleteConfirm strong {
+  font-size: 14px;
+}
+
+.deleteConfirm p {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.deleteConfirm > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+
+/* 입력 방식 탭 */
+
+.entryTabs {
+  display: flex;
+  gap: 24px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+  background: white;
+}
+
+.entryTabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 14px 0;
+  color: var(--secondary);
+  font-size: 14px;
+}
+
+.entryTabs button[aria-selected="true"] {
+  color: #3182f6;
+  border-bottom-color: #3182f6;
+  font-weight: 600;
+}
+
+/* 공통 입력 폼 */
+
+.fieldsBody {
+  display: grid;
+  gap: 12px;
+}
+
+.fieldsBody label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.fieldsBody input:not([type="checkbox"]),
+.fieldsBody select,
+.fieldsBody textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+
+.fieldsBody textarea {
+  min-height: 48px;
+  line-height: 1.5;
+}
+
+.fieldsBody [data-review="true"] {
+  border-color: #e4b04b;
+}
+
+.fieldsBody [aria-invalid="true"] {
+  border-color: #d22030;
+}
+
+.warning,
+.missing {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+.warning {
+  color: #b87812;
+}
+
+.missing {
+  color: #8b95a1;
+}
+
+.timeFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.fieldsBody .checkLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.checkLabel input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #3182f6;
+}
+
+.healthPreview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px;
+  text-align: center;
+}
+
+.healthPreview > div {
+  align-items: center;
+  gap: 5px;
+}
+
+.healthPreview strong {
+  font-size: 25px;
+}
+
+.healthPreview .healthDelta {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* PDF 업로드 */
+
+.uploadArea {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 52px 16px;
+  background: #f9fafb;
+  border: 1px dashed #c8cdd3;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.uploadArea svg {
+  color: #3182f6;
+}
+
+.uploadArea strong {
+  font-size: 16px;
+}
+
+.uploadArea p {
+  margin: 0 0 8px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.uploadArea.dragging {
+  background: #e8f3ff;
+  border-color: #3182f6;
+}
+
+.downloadRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.downloadRow a,
+.previewLink {
+  font-size: 12px;
+  color: var(--secondary);
+  text-decoration: underline;
+}
+
+/* PDF 검토 화면 */
+
+.pdfWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  height: min(70vh, 740px);
+  background: white;
+}
+
+.pdfPreview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: #f5f6f8;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+}
+
+.pdfHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pdfHeading strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.pdfHeading button {
+  flex-shrink: 0;
+}
+
+.pdfFrame {
+  flex: 1;
+  min-height: 200px;
+  width: 100%;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.previewLink {
+  align-self: flex-end;
+}
+
+.pdfReview {
+  padding: 20px;
+  overflow-y: auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.reviewHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.reviewHeading strong {
+  font-size: 16px;
+}
+
+.reviewHeading > span {
+  font-size: 12px;
+  color: #3182f6;
+}
+
+.importList {
+  margin: 14px 0 18px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.importRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.importRow + .importRow {
+  border-top: 1px solid var(--border);
+}
+
+.importRow input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #3182f6;
+}
+
+.importRow button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--text);
+}
+
+.importRow button span {
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.importRow button strong {
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.importSelected {
+  background: #edf5ff;
+}
+
+.reviewTitle {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.reviewFields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.importError {
+  margin: 12px 24px;
+}
+
+@media (max-width: 760px) {
+  .pdfWorkspace {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .pdfPreview {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 16px;
+  }
+
+  .pdfFrame {
+    flex: none;
+    height: 300px;
+  }
+
+  .pdfReview {
+    padding: 16px;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 600px) {
+  .fieldsBody .twoColumns {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .healthPreview strong {
+    font-size: 21px;
+  }
+
+  .healthPreview span {
+    font-size: 11px;
+  }
+
+  .entryTabs {
+    padding: 0 16px;
+  }
+
+  .uploadArea {
+    padding: 32px 12px;
+  }
+}
+
+

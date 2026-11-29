@@ -16,7 +16,7 @@ Vite + React + TypeScript + Chart.js 기반의 가상 데이터 웹 프로토타
 Node.js 24 LTS(24.15 이상) 권장. Node 22는 테스트 도구 호환성을 위해 22.22.2 이상을 사용한다.
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\symply_yi\Documents\2026-2 SF\SF_cutting_machine_detection_UI'
+Set-Location -LiteralPath 'C:\Users\symply_yi\Coursework\2026-2 SF\SF_cutting_machine_detection_UI'
 npm ci
 npm run dev
 ```
@@ -99,3 +99,4 @@ Vite `base: './'`와 hash 경로로 저장소 하위 경로를 지원한다. [Gi
 - 기존 저장소의 1차 배포 상태를 유지한다. 이번 개선에서는 로컬 파일과 빌드만 갱신했으며 원격 push·재배포·GitHub API 쓰기는 수행하지 않았다.
 
 디자인 결정은 [DESIGN.md](DESIGN.md)에 정리했다. 전체 UI 최종 검수를 기다리는 상태다.
+

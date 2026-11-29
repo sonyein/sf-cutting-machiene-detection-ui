@@ -1,0 +1,57 @@
+
+.document {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.document h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.file span {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+
+.file a {
+  flex-shrink: 0;
+  min-height: 32px;
+  font-size: 12px;
+  padding: 6px 10px;
+  text-decoration: none;
+}
+
+.document details {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.document summary {
+  cursor: pointer;
+}
+
+.document details p {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}

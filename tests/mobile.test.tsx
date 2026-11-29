@@ -3,7 +3,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import App from '../src/App'
-import { inspectionRepository, INSPECTION_STORAGE_KEY } from '../src/services/inspectionRepository'
+import { demoInspectionRepository as inspectionRepository } from '../src/services/demoInspectionRepository'
+import { INSPECTION_STORAGE_KEY_V2 as INSPECTION_STORAGE_KEY } from '../src/services/inspectionRepositoryV2'
+import { seedPaginationRecords } from './inspectionFixtures'
 
 vi.mock('../src/components/HealthTrend', () => ({ default: () => <div data-testid="trend" /> }))
 vi.mock('../src/components/SensorChart', () => ({ default: ({ signal }: { signal: { config: { id: string } } }) => <div data-testid="sensor" data-sensor={signal.config.id} /> }))
@@ -95,13 +97,19 @@ it.each([390, 320])('%ipx 지점 메뉴는 선택·동일 경로 선택·경로 
 })
 
 it.each([390, 320])('%ipx 이력은 네 열로 표시하고 상세 이동·목록 복귀 시 필터·페이지·선택과 포커스를 보존한다', async (viewport) => {
-  await resize(viewport); await route('/history')
-  await change('[aria-label="이력 시작일"]', '2026-01-01'); await change('[aria-label="이력 종료일"]', '2026-10-13')
+  await resize(viewport)
+
+  await act(async () => {
+    await seedPaginationRecords()
+  })
+
+  await route('/history')
+  await change('[aria-label="이력 시작일"]', '2026-11-01'); await change('[aria-label="이력 종료일"]', '2026-11-20')
   await click(button('다음'))
   const list = container.querySelector('[aria-label="점검 이력 목록"]')!
   expect(list.querySelectorAll('thead th')).toHaveLength(4)
   expect(list.querySelector('tbody tr')?.children).toHaveLength(4)
-  expect(list.querySelector('tbody tr td:nth-child(3)')?.textContent).toContain('예시')
+  expect(list.querySelector('tbody tr td:nth-child(3)')?.textContent).toContain('테스트 담당자')
   const recordButton = list.querySelector<HTMLButtonElement>('[data-record-id]')!
   await click(recordButton)
   const detail = container.querySelector<HTMLElement>('[aria-label="점검 상세 정보"]')!
@@ -110,34 +118,129 @@ it.each([390, 320])('%ipx 이력은 네 열로 표시하고 상세 이동·목�
   await click(button('조치 참고')); await click(button('목록으로 돌아가기'))
   expect(scroll.mock.contexts.at(-1)).toBe(list); expect(document.activeElement).toBe(recordButton)
   expect(list.textContent).toContain('9–12 / 12건')
-  expect(container.querySelector<HTMLInputElement>('[aria-label="이력 시작일"]')?.value).toBe('2026-01-01')
-  expect(container.querySelector<HTMLInputElement>('[aria-label="이력 종료일"]')?.value).toBe('2026-10-13')
+  expect(container.querySelector<HTMLInputElement>('[aria-label="이력 시작일"]')?.value).toBe('2026-11-01')
+  expect(container.querySelector<HTMLInputElement>('[aria-label="이력 종료일"]')?.value).toBe('2026-11-20')
   expect(recordButton.closest('tr')?.className).not.toBe('')
   await click(list.querySelectorAll<HTMLButtonElement>('[data-record-id]')[1])
   expect(container.querySelector('#history-tab-details')?.getAttribute('aria-selected')).toBe('true')
 })
 
-it.each([390, 320])('%ipx 입력 저장→이력 이동→앱 재생성 후 긴 원인과 기록값을 유지한다', async (viewport) => {
-  await resize(viewport); await route('/diagnosis/blade'); await click(button('점검 결과 입력'))
-  const cause = '커팅날 마모 확인 및 현장 점검 '.repeat(12).trim()
-  await change('#inspection-cause', cause); await change('#inspection-action', '커팅날 교체 및 체결 확인')
-  await change('#inspection-result', '진동 감소 확인'); await change('#inspection-hiAfter', '0.16')
-  await change('#inspection-notes', '다음 점검에서 절삭면 재확인'); await click(button('기록 저장'))
-  expect(container.querySelector('dialog')).toBeNull()
-  await click(button('저장 이력 보기'))
-  let detail = container.querySelector<HTMLElement>('[aria-label="점검 상세 정보"]')!
-  expect(document.activeElement).toBe(detail)
-  expect(detail.textContent).toContain(cause); expect(detail.textContent).toContain('저장 시 HI')
-  expect(detail.textContent).toContain('0.78'); expect(detail.textContent).toContain('0.16')
-  expect(container.querySelector('tbody tr td:nth-child(3)')?.textContent).toContain('사용자 입력')
-  const raw = window.localStorage.getItem(INSPECTION_STORAGE_KEY)!
-  await act(async () => { root.unmount(); inspectionRepository.refresh(); root = createRoot(container); root.render(<App />) })
-  detail = container.querySelector<HTMLElement>('[aria-label="점검 상세 정보"]')!
-  expect(detail.textContent).toContain(cause); expect(detail.textContent).toContain('다음 점검에서 절삭면 재확인')
-  expect(window.localStorage.getItem(INSPECTION_STORAGE_KEY)).toBe(raw)
-  expect(inspectionRepository.getSnapshot().records).toHaveLength(13)
-})
+it.each([390, 320])('%ipx 입력 저장→이력 이동→앱 재생성 후 긴 원인과 HI를 유지한다', async (viewport) => {
+  await resize(viewport)
 
+  await route('/diagnosis/blade')
+  await click(button('점검 결과 입력'))
+  await click(button('직접 입력'))
+
+  const cause =
+    '커팅날 마모 확인 및 현장 점검 '
+      .repeat(12)
+      .trim()
+
+  await change(
+    '#inspection-inspectedOn',
+    '2026-11-27',
+  )
+
+  await change(
+    '#inspection-startedAt',
+    '08:30',
+  )
+
+  await change(
+    '#inspection-endedAt',
+    '09:00',
+  )
+
+  await change(
+    '#inspection-assignee',
+    '테스트 담당자',
+  )
+
+  await change(
+    '#inspection-downtimeType',
+    'fault',
+  )
+
+  await change(
+    '#inspection-cause',
+    cause,
+  )
+
+  await change(
+    '#inspection-action',
+    '커팅날 교체 및 체결 확인',
+  )
+
+  await change(
+    '#inspection-result',
+    '진동 감소 확인',
+  )
+
+  await click(button('기록 저장'))
+
+  expect(
+    container.querySelector('dialog'),
+  ).toBeNull()
+
+  await click(button('저장 이력 보기'))
+
+  let detail = container.querySelector<HTMLElement>(
+    '[aria-label="점검 상세 정보"]',
+  )!
+
+  expect(document.activeElement).toBe(detail)
+
+  expect(detail.textContent).toContain(cause)
+
+  expect(detail.textContent).toContain(
+    '비가동 직전 HI',
+  )
+
+  expect(detail.textContent).toContain('0.78')
+  expect(detail.textContent).toContain('0.23')
+
+  expect(detail.textContent).toContain(
+    '테스트 담당자',
+  )
+
+  expect(
+    container.querySelector(
+      'tbody tr td:nth-child(3)',
+    )?.textContent,
+  ).toContain('테스트 담당자')
+
+  const raw = window.localStorage.getItem(
+    INSPECTION_STORAGE_KEY,
+  )!
+
+  await act(async () => {
+    root.unmount()
+    inspectionRepository.refresh()
+    root = createRoot(container)
+    root.render(<App />)
+  })
+
+  detail = container.querySelector<HTMLElement>(
+    '[aria-label="점검 상세 정보"]',
+  )!
+
+  expect(detail.textContent).toContain(cause)
+
+  expect(detail.textContent).toContain(
+    '진동 감소 확인',
+  )
+
+  expect(
+    window.localStorage.getItem(
+      INSPECTION_STORAGE_KEY,
+    ),
+  ).toBe(raw)
+
+  expect(
+    inspectionRepository.getSnapshot().records,
+  ).toHaveLength(3)
+})
 it.each([390, 320])('%ipx 네 상세 지점에서 센서 전환·재생·속도·탐색·구간 선택을 유지한다', async (viewport) => {
   await resize(viewport)
   for (const point of ['blade', 'hydraulic', 'motor', 'feed']) {

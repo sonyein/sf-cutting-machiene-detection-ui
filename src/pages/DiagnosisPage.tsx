@@ -1,5 +1,6 @@
 import { lazy, memo, Suspense, useMemo, useState } from 'react'
-import type { DiagnosticPoint, InspectionRecord, PointId, TrendPeriod } from '../domain/types'
+import type { DiagnosticPoint, PointId, TrendPeriod } from '../domain/types'
+import type { InspectionRecordV2 as InspectionRecord } from '../domain/inspectionV2'
 import { sensorRepository } from '../services/sensorRepository'
 import { formatElapsed, signalViewport, signalWindow } from '../domain/signal'
 import { formatKstDateTime } from '../domain/time'
@@ -22,7 +23,7 @@ const DiagnosisContext = memo(function DiagnosisContext({ point, latest, onHisto
     <dl className={styles.contextFields}>
       <div><dt>판단 근거</dt><dd>{overviewGuidance[point.id].evidence.map((reason) => <p key={reason}>{reason}</p>)}</dd></div>
       <div><dt>권장 점검</dt><dd>{checkItems[point.id].map((item) => <p key={item}>{item}</p>)}</dd></div>
-      <div><dt>최근 점검</dt><dd>{latest ? <><button className={styles.recordLink} onClick={() => onHistory(point.id, latest.id)}>{latest.inspectedOn.replaceAll('-', '.')} · {latest.action}</button><OutcomeBadge outcome={latest.outcome} /><p className={styles.historyResult}>{latest.result}</p><span className={styles.source}>{latest.source === 'mock' ? '예시 이력' : '사용자 입력'}</span></> : '등록된 기록이 없습니다.'}</dd></div>
+      <div><dt>최근 점검</dt><dd>{latest ? <><button className={styles.recordLink} onClick={() => onHistory(point.id, latest.id)}>{latest.inspectedOn.replaceAll('-', '.')} · {latest.action}</button><OutcomeBadge outcome={latest.outcome} /><p className={styles.historyResult}>{latest.result}</p><span className={styles.source}>{latest.source === 'mock' ? '예시 이력' : latest.source === 'demo-pdf' || latest.source === 'pdf' ? 'PDF 등록' : '직접 입력'}</span></> : '등록된 기록이 없습니다.'}</dd></div>
     </dl>
     <button className="button" onClick={() => onHistory(point.id)}>이 지점의 이력·조치 가이드</button>
   </aside>
@@ -65,14 +66,32 @@ export default function DiagnosisPage({ point, points, records, capturedAt, onSe
           <div className={styles.playbackButtons}><button className="button" onClick={playback.playing ? playback.pause : playback.play}>{playback.playing ? '일시정지' : atEnd ? '처음부터 재생' : '재생'}</button><button className="text-button" onClick={() => playback.seek(0)}>처음으로</button><label>재생 속도<select aria-label="원신호 재생 속도" value={playback.speed} onChange={(e) => playback.setSpeed(Number(e.target.value))}><option value={0.5}>0.5배</option><option value={1}>1배</option><option value={2}>2배</option></select></label><div className={styles.playbackTime}><span>재생 위치</span><output aria-label="원신호 재생 시간">{formatElapsed(playback.position, 1)} / {formatElapsed(signal.duration, 1)}</output></div></div>
           <input type="range" aria-label="원신호 재생 위치" aria-valuetext={`${formatElapsed(playback.position, 1)}, 전체 ${formatElapsed(signal.duration)}`} min={0} max={signal.duration} step={0.1} value={playback.position} onChange={(e) => playback.seek(Number(e.target.value))} />
           <div className={styles.playbackCaption}><span>그래프 시간축 {formatElapsed(viewport.start, 1)}–{formatElapsed(viewport.end, 1)}</span><span>분석 구간 {analysisRange}</span><span>실선: 센서 신호 · 점선: 재생 위치</span></div>
-          <p className={styles.playbackHint}>{atEnd ? '기록 끝입니다. 처음부터 재생을 누르면 00:00에서 시작합니다.' : '재생 위치까지의 신호만 표시·분석합니다. 위치를 이동하면 일시정지합니다.'}</p>
-        </div>
+<p className={styles.playbackHint}>
+  {atEnd
+    ? '기록 끝입니다. 처음부터 재생을 누르면 00:00에서 시작합니다.'
+    : '재생 위치까지의 신호만 표시·분석합니다. 위치를 이동하면 일시정지합니다.'}
+</p>       
+          </div>
       </section>
       <DiagnosisContext point={point} latest={latest} onHistory={onHistory} />
     </div>
     <section className={styles.featuresAndTrend} aria-label="원신호 특징값과 HI 추이">
       <div className={styles.features}><div className={styles.panelHeading}><h2>주요 특징값 · {signal.config.label}</h2><span>재생 구간 분석</span></div><FeatureTable config={signal.config} readings={readings} /><p className={styles.calculationNote}>분석 구간 {analysisRange} · {readings.length.toLocaleString('ko-KR')}개 표본<br />특징값은 선택 센서의 가상 원신호에서 계산합니다. 비교 기준은 예시이며 HI 산출 모델은 구현되지 않았습니다.</p></div>
-      <div className={styles.trend}><div className={styles.panelHeading}><h2>HI 추이</h2><div className="segment-control" role="group" aria-label="상세 HI 추이 기간">{(['8h', '24h', '7d'] as TrendPeriod[]).map((item) => <button key={item} aria-pressed={period === item} onClick={() => setPeriod(item)}>{{ '8h': '8시간', '24h': '24시간', '7d': '7일' }[item]}</button>)}</div></div><div className={styles.hiChart}><Suspense fallback={<div className="chart-loading">HI 추이를 불러오는 중입니다.</div>}><HealthTrend points={pointSeries} selected={point.id} period={period} /></Suspense></div><p className={styles.calculationNote}>실선: {point.shortName} HI · 점선: 0.4 / 0.6 / 0.8 경계<br />예시 추이 · <TrendRange pointId={point.id} period={period} /></p></div>
+      <div className={styles.trend}><div className={styles.panelHeading}><h2>HI 추이</h2><div className="segment-control" role="group" aria-label="상세 HI 추이 기간">{(['8h', '24h', '7d'] as TrendPeriod[]).map((item) => <button key={item} aria-pressed={period === item} onClick={() => setPeriod(item)}>{{ '8h': '8시간', '24h': '24시간', '7d': '7일' }[item]}</button>)}</div></div><div className={styles.hiChart}><Suspense fallback={<div className="chart-loading">HI 추이를 불러오는 중입니다.</div>}><HealthTrend
+  points={pointSeries}
+  selected={point.id}
+  period={period}
+  records={records}
+  onHistory={onHistory}
+/></Suspense></div>
+<p className={styles.calculationNote}>
+  실선: {point.shortName} HI / 점선: 0.4 / 0.6 / 0.8 경계
+  <br />
+  주황색: 비가동 구간 (클릭하여 기록 보기)
+  <br />
+  예시 추이: <TrendRange pointId={point.id} period={period} />
+</p>
+</div>
     </section>
   </>
 }
