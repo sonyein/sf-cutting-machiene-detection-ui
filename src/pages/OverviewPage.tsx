@@ -34,8 +34,8 @@ export default function OverviewPage({ snapshot, selected, records, onSelect, on
       <div><dt>현재 HI</dt><dd><strong>{point.hi.toFixed(2)}</strong></dd></div>
     </dl>
     <dl className={styles.detailFields}>
-      <div className={styles.detailField}><dt>판단 근거</dt><dd>{overviewGuidance[point.id].evidence.map((reason) => <p key={reason}>{reason}</p>)}</dd></div>
-      <div className={styles.detailField}><dt>권장 조치</dt><dd>{overviewGuidance[point.id].action}</dd></div>
+      <div className={styles.detailField}><dt>판단 근거 (최근 30초)</dt><dd>{overviewGuidance[point.id].evidence.map((reason) => <p key={reason}>{reason}</p>)}</dd></div>
+      <div className={styles.detailField}><dt>권장 점검</dt><dd>{overviewGuidance[point.id].action}</dd></div>
       <div className={`${styles.detailField} ${styles.inspectionField}`}><dt>최근 점검<span>{!latest ? '기록 없음' : latest.source === 'mock' ? '예시 이력' : latest.source === 'demo-pdf' || latest.source === 'pdf' ? 'PDF 등록' : '직접 입력'}</span></dt><dd>{latest ? <><time dateTime={latest.inspectedOn}>{latest.inspectedOn.replaceAll('-', '.')}</time><button className={styles.inspectionLink} onClick={() => onHistory(point.id, latest.id)}>{latest.action}</button><span className={styles.inspectionResult}>가동 재개 후 HI {latest.hiAfter === null ? '미수집' : latest.hiAfter.toFixed(2)}</span></> : '등록된 기록이 없습니다.'}</dd></div>
     </dl>
     <div className={styles.detailActions}><button className={`button primary ${styles.detailButton}`} onClick={() => onNavigate(selected)}>상세 진단 보기</button></div>
@@ -58,14 +58,11 @@ export default function OverviewPage({ snapshot, selected, records, onSelect, on
       </section>
       <section className={styles.trendPanel} aria-labelledby="trend-heading">
         <div className={styles.chartHeading}><div><h2 id="trend-heading">HI 추이</h2><span>0 정상 → 1 이상</span></div><div className={styles.periodSelector} role="group" aria-label="HI 추이 기간">{(Object.keys(periodLabels) as TrendPeriod[]).map((item) => <button key={item} aria-pressed={period === item} onClick={() => setPeriod(item)}>{periodLabels[item]}</button>)}</div></div>
-        <div className={styles.chartLegend}>{snapshot.points.map((item) => <button key={item.id} onClick={() => onSelect(item.id)} aria-pressed={item.id === selected}><i style={{ background: pointColors[item.id] }} />{item.shortName}</button>)}<span>점선: 상태 경계</span>
-<span style={{
+        <div className={styles.chartLegend}>{snapshot.points.map((item) => <button key={item.id} onClick={() => onSelect(item.id)} aria-pressed={item.id === selected}><i style={{ background: pointColors[item.id] }} />{item.shortName}</button>)}<span style={{
   display: 'inline-flex',
   alignItems: 'center',
   gap: '12px',
 }}>
-  <span>점선: 상태 경계</span>
-
   <span style={{
     display: 'inline-flex',
     alignItems: 'center',
@@ -98,7 +95,7 @@ export default function OverviewPage({ snapshot, selected, records, onSelect, on
           <div className={styles.listHeader} aria-hidden="true"><span>번호</span><span>지점 / 상태 설명</span><span>HI</span><span>상태</span></div>
           {snapshot.points.map((item) => <button key={item.id} className={`${styles.pointRow} ${item.id === selected ? styles.pointSelected : ''}`} aria-pressed={item.id === selected} onClick={() => onSelect(item.id)}>
             <span className={styles.pointNumber}>{item.number.toString().padStart(2, '0')}</span>
-            <span className={styles.pointText}><strong>{item.name}</strong><span title={item.summary}>{item.summary.split(' · ')[0]}</span></span>
+            <span className={styles.pointText}><strong>{item.name}</strong><span title={overviewGuidance[item.id].summary}>{overviewGuidance[item.id].summary}</span></span>
             <span className={styles.pointHi}>{item.hi.toFixed(2)}</span>
             <StatusBadge hi={item.hi} subtle />
           </button>)}
@@ -106,6 +103,6 @@ export default function OverviewPage({ snapshot, selected, records, onSelect, on
         {!compact && pointDetail}
       </section>
     </div>
-    <footer className={styles.pageFooter}><span>HI와 판단 근거는 가상 데이터 기준이며, 실제 진단 알고리즘은 연동되지 않았습니다.</span><span>설비 진단 프로토타입 · v0.1</span></footer>
+    <footer className={styles.pageFooter}><span>판단 근거는 예시 원신호의 최근 30초와 임계값을 비교한 결과입니다. HI는 별도의 가상 데이터입니다.</span><span>설비 진단 프로토타입 · v0.1</span></footer>
   </>
 }

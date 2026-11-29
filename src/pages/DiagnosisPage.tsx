@@ -11,7 +11,7 @@ import { FeatureTable } from '../components/FeatureTable'
 import { Icon } from '../components/Icon'
 import { TrendRange } from '../components/TrendRange'
 import { overviewGuidance } from '../data/overviewGuidance'
-import { checkItems } from '../data/checkItems'
+
 import styles from './DiagnosisPage.module.css'
 
 const SensorChart = lazy(() => import('../components/SensorChart'))
@@ -21,8 +21,8 @@ const DiagnosisContext = memo(function DiagnosisContext({ point, latest, onHisto
   return <aside className={styles.context} aria-label="진단 판단 근거와 점검 참고">
     <div className={styles.contextHeading}><h2>현재 상태</h2><StatusBadge hi={point.hi} /></div>
     <dl className={styles.contextFields}>
-      <div><dt>판단 근거</dt><dd>{overviewGuidance[point.id].evidence.map((reason) => <p key={reason}>{reason}</p>)}</dd></div>
-      <div><dt>권장 점검</dt><dd>{checkItems[point.id].map((item) => <p key={item}>{item}</p>)}</dd></div>
+      <div><dt>판단 근거 (최근 30초)</dt><dd>{overviewGuidance[point.id].evidence.map((reason) => <p key={reason}>{reason}</p>)}</dd></div>
+      <div><dt>권장 점검</dt><dd>{overviewGuidance[point.id].action}</dd></div>
       <div><dt>최근 점검</dt><dd>{latest ? <><button className={styles.recordLink} onClick={() => onHistory(point.id, latest.id)}>{latest.inspectedOn.replaceAll('-', '.')} · {latest.action}</button><OutcomeBadge outcome={latest.outcome} /><p className={styles.historyResult}>{latest.result}</p><span className={styles.source}>{latest.source === 'mock' ? '예시 이력' : latest.source === 'demo-pdf' || latest.source === 'pdf' ? 'PDF 등록' : '직접 입력'}</span></> : '등록된 기록이 없습니다.'}</dd></div>
     </dl>
     <button className="button" onClick={() => onHistory(point.id)}>이 지점의 이력·조치 가이드</button>
@@ -47,10 +47,10 @@ export default function DiagnosisPage({ point, points, records, capturedAt, onSe
   return <>
     <div className={styles.backRow}><button className="text-button" onClick={onBack}><Icon name="back" size={14} />설비 전체로 돌아가기</button><label>진단 지점<select aria-label="상세 진단 지점 선택" value={point.id} onChange={(e) => onSelect(e.target.value as PointId)}>{points.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label></div>
     <div className={styles.heading}>
-      <div><h1>{point.name}</h1><p>{point.summary}</p></div>
+      <div><h1>{point.name}</h1><p>{overviewGuidance[point.id].summary}</p></div>
       <div className={styles.headingActions}><div className={styles.currentHi}><span>현재 예시 HI</span><strong>{point.hi.toFixed(2)}</strong><StatusBadge hi={point.hi} /></div><button className="button primary" onClick={() => { playback.pause(); onInspect(point.id) }}>점검 결과 입력</button></div>
     </div>
-    <div className="sample-notice"><strong>가상 데이터</strong><span>현재 HI 기준 {formatKstDateTime(capturedAt)} KST · 원신호는 별도의 2분 예시 기록입니다. 재생·점검 입력은 현재 HI를 바꾸지 않으며 실제 모델과 연결되지 않았습니다.</span></div>
+    <div className="sample-notice"><strong>가상 데이터</strong><span>현재 HI 기준 {formatKstDateTime(capturedAt)} KST · 원신호는 별도의 2분 예시 기록입니다. 판단 근거는 원신호의 마지막 30초 기준입니다. 재생·점검 입력과 별개이며 실제 모델과 연결되지 않았습니다.</span></div>
     <div className={styles.analysisWorkspace}>
       <section className={styles.signalPanel} aria-labelledby="signal-heading">
         <div className={styles.panelHeading}><h2 id="signal-heading">센서 원신호</h2><span>기록 길이 {formatElapsed(signal.duration)}</span></div>
