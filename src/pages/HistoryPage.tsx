@@ -1,5 +1,7 @@
 
 import {
+  lazy,
+  Suspense,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -19,7 +21,10 @@ import {
   DOWNTIME_TYPES,
   formatDowntime,
   downtimeMinutes,
+  inspectionResultPlaceholder,
 } from '../domain/inspectionV2'
+import { formatKstDateTime } from '../domain/time'
+import { getInspectionHiRange } from '../data/demoScenario'
 
 import type {
   InspectionFilterV2,
@@ -37,6 +42,8 @@ import {
 } from '../services/demoInspectionRepository'
 
 import { OutcomeBadge } from '../components/OutcomeBadge'
+import { InfoTooltip } from '../components/InfoTooltip'
+import { Icon } from '../components/Icon'
 import { StatusBadge } from '../components/StatusBadge'
 import { ScrollableTable } from '../components/ScrollableTable'
 
@@ -50,11 +57,13 @@ import styles from './HistoryPage.module.css'
 import { OriginalDocument } from '../components/OriginalDocument'
 
 const PAGE_SIZE = 8
+const HealthTrend = lazy(() => import('../components/HealthTrend'))
 
 const detailTabs = [
   { id: 'details', label: '상세 기록' },
   { id: 'similar', label: '유사 사례' },
   { id: 'guide', label: '조치 참고' },
+  { id: 'source', label: '원본 기록' },
 ] as const
 
 function HealthValue({
@@ -103,10 +112,14 @@ function HistoryDetail({
   onDiagnosis: (id: PointId) => void
   onEdit: (record: InspectionRecordV2) => void
 }) {
-  const [tab, setTab] =
+  const [selectedTab, setTab] =
     useState<(typeof detailTabs)[number]['id']>(
       'details',
     )
+  const [showTrend, setShowTrend] = useState(false)
+  const hasSource = Boolean(record.documentId || record.originalText)
+  const tabs = hasSource ? detailTabs : detailTabs.filter((item) => item.id !== 'source')
+  const tab = !hasSource && selectedTab === 'source' ? 'details' : selectedTab
 
   const similar = useMemo(
     () => findSimilarRecordsV2(record, records),
@@ -119,6 +132,10 @@ function HistoryDetail({
   )
 
   const duration = downtimeMinutes(record)
+  const hiRange = useMemo(() => getInspectionHiRange(record), [record])
+  const delta = record.hiBefore !== null && record.hiAfter !== null
+    ? record.hiAfter - record.hiBefore
+    : null
 
   function openRelated(item: InspectionRecordV2) {
     setTab('details')
@@ -128,30 +145,29 @@ function HistoryDetail({
   return (
     <>
       <div className={styles.detailHeading}>
-        <div>
-          <span>선택 기록</span>
-
-          <h2>
-            {point?.name ?? '미분류 지점'}
-          </h2>
+        <div className={styles.recordTitle}>
+          <h2>{point?.name ?? '미분류 지점'}</h2>
+          <OutcomeBadge outcome={record.outcome} />
         </div>
 
-        <button
-          className="button"
-          onClick={() => onEdit(record)}
-        >
-          수정
-        </button>
+        <div className={styles.recordActions}>
+          {point && (
+            <button className={`text-button ${styles.diagnosisLink}`} onClick={() => onDiagnosis(point.id)}>
+              현재 상세 진단 보기
+            </button>
+          )}
+          <button className="button" onClick={() => onEdit(record)}>수정</button>
+        </div>
       </div>
 
-      <dl className={styles.fields}>
+      <dl className={`${styles.fields} ${styles.recordFacts}`}>
         <div>
           <dt>비가동 일시</dt>
           <dd>{formatDowntime(record)}</dd>
         </div>
 
         <div>
-          <dt>비가동시간</dt>
+          <dt>비가동 시간</dt>
           <dd>
             {duration === null
               ? '미기록'
@@ -170,68 +186,52 @@ function HistoryDetail({
             {DOWNTIME_TYPES[record.downtimeType]}
           </dd>
         </div>
-
-        <div>
-          <dt>이상 원인</dt>
-          <dd>{record.cause || '미기록'}</dd>
-        </div>
-
-        <div>
-          <dt>조치 상태</dt>
-          <dd>
-            <OutcomeBadge outcome={record.outcome} />
-          </dd>
-        </div>
       </dl>
 
-      <div
-        className={styles.hiComparison}
-        aria-label="선택 기록의 HI 비교"
-      >
-        <HealthValue
-          label="비가동 직전 HI"
-          value={record.hiBefore}
-        />
-
-
-      <div className={styles.historyDelta}>
-        <span aria-hidden="true">→</span>
-
-        <span>
-          {record.hiBefore !== null &&
-          record.hiAfter !== null
-            ? (
-                record.hiAfter - record.hiBefore > 0
-                  ? '+'
-                  : ''
-              ) + (
-                record.hiAfter - record.hiBefore
-              ).toFixed(2)
-            : '—'}
-        </span>
-
-        <small>HI 변화량</small>
-      </div>
-
-
-        <HealthValue
-          label="가동 재개 후 HI"
-          value={record.hiAfter}
-        />
-      </div>
-
-      <p className={styles.hiNote}>
-        가상 HI 시계열에서 비가동 일시에
-        대응하는 측정값을 조회한 결과입니다.
-        실제 설비의 측정값은 아닙니다.
-      </p>
+      <section className={styles.hiSummary} aria-labelledby="history-hi-heading">
+        <h3 id="history-hi-heading">시연용 HI 비교</h3>
+        <div className={styles.hiComparison}>
+          <HealthValue label="비가동 직전 HI" value={record.hiBefore} />
+          <div className={styles.historyDelta}>
+            <span>HI 변화량</span>
+            <strong>{delta === null ? '—' : `${delta > 0 ? '+' : ''}${delta.toFixed(2)}`}</strong>
+          </div>
+          <HealthValue label="가동 재개 후 HI" value={record.hiAfter} />
+        </div>
+        {point && hiRange && (
+          <>
+            <button
+              type="button"
+              className={`text-button ${styles.hiChartToggle}`}
+              aria-controls="history-hi-chart"
+              aria-expanded={showTrend}
+              onClick={() => setShowTrend((open) => !open)}
+            >
+              {showTrend ? '당시 HI 그래프 접기' : '당시 HI 그래프 보기'}
+              <Icon name="chevron" size={14} />
+            </button>
+            <div id="history-hi-chart" hidden={!showTrend}>
+              {showTrend && (
+                <>
+                  <div className={styles.hiChart}>
+                    <Suspense fallback={<div className="chart-loading" role="status">HI 그래프를 불러오는 중입니다.</div>}>
+                      <HealthTrend points={[point]} selected={point.id} range={hiRange} records={[record]} />
+                    </Suspense>
+                  </div>
+                  <div className={styles.hiChartLegend}>{record.endedAt ? '비가동 구간' : '비가동 시작'}</div>
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </section>
 
       <div
         className={styles.detailTabs}
         role="tablist"
         aria-label="선택 기록 정보"
       >
-        {detailTabs.map((item, index) => (
+        {tabs.map((item, index) => (
           <button
             key={item.id}
             id={`history-tab-${item.id}`}
@@ -244,25 +244,25 @@ function HistoryDetail({
               let next: number
 
               if (event.key === 'ArrowRight') {
-                next = (index + 1) % detailTabs.length
+                next = (index + 1) % tabs.length
               } else if (event.key === 'ArrowLeft') {
                 next = (
-                  index + detailTabs.length - 1
-                ) % detailTabs.length
+                  index + tabs.length - 1
+                ) % tabs.length
               } else if (event.key === 'Home') {
                 next = 0
               } else if (event.key === 'End') {
-                next = detailTabs.length - 1
+                next = tabs.length - 1
               } else {
                 return
               }
 
               event.preventDefault()
-              setTab(detailTabs[next].id)
+              setTab(tabs[next].id)
 
               document
                 .getElementById(
-                  `history-tab-${detailTabs[next].id}`,
+                  `history-tab-${tabs[next].id}`,
                 )
                 ?.focus()
             }}
@@ -283,16 +283,48 @@ function HistoryDetail({
           <>
             <dl className={styles.fields}>
               <div>
+                <dt>증상/이상 내용</dt>
+                <dd>{record.cause || '미입력'}</dd>
+              </div>
+
+              <div>
+                <dt>추정 원인</dt>
+                <dd>{record.suspectedCause || '미입력'}</dd>
+              </div>
+
+              <div>
                 <dt>조치 내용</dt>
                 <dd>{record.action || '미기록'}</dd>
               </div>
 
               <div>
                 <dt>조치 결과</dt>
-                <dd>{record.result || '미기록'}</dd>
+                <dd>{record.result || inspectionResultPlaceholder(record.source)}</dd>
               </div>
             </dl>
 
+            <section className={styles.audit} aria-labelledby="history-audit-heading">
+              <h3 id="history-audit-heading">확정·수정 이력</h3>
+              <dl className={styles.fields}>
+                <div>
+                  <dt>최초 확정</dt>
+                  <dd>{record.confirmedBy ? <>
+                    {record.confirmedBy} · <time dateTime={record.createdAt}>{formatKstDateTime(record.createdAt)} KST</time>
+                  </> : '기록 없음'}</dd>
+                </div>
+                <div>
+                  <dt>최근 수정</dt>
+                  <dd>{record.lastEditedBy ? <>
+                    {record.lastEditedBy} · <time dateTime={record.updatedAt}>{formatKstDateTime(record.updatedAt)} KST</time>
+                  </> : '기록 없음'}</dd>
+                </div>
+              </dl>
+            </section>
+          </>
+        )}
+
+        {tab === 'source' && (
+          <>
             {record.documentId && (
               <OriginalDocument
                 key={record.documentId}
@@ -302,7 +334,7 @@ function HistoryDetail({
 
             {record.originalText && (
               <details className={styles.originalText}>
-                <summary>최초 추출 원문</summary>
+                <summary>선택 기록의 추출 원문</summary>
                 <p>{record.originalText}</p>
               </details>
             )}
@@ -313,13 +345,8 @@ function HistoryDetail({
           <>
             <h3 id="similar-heading">
               과거 유사 사례
+              <InfoTooltip label="유사 사례 설명">같은 지점에서 증상 키워드가 겹친 과거 기록입니다. 추정 원인은 사례마다 다를 수 있습니다.</InfoTooltip>
             </h3>
-
-            <p className={styles.explanation}>
-              동일 지점에서 이전 날짜에 발생한
-              기록 중 원인 및 증상 키워드가
-              겹치는 사례입니다.
-            </p>
 
             {similar.length ? (
               similar.map((item) => (
@@ -339,7 +366,7 @@ function HistoryDetail({
                   <strong>{item.cause}</strong>
 
                   <span>
-                    일치 키워드:{' '}
+                    공통 키워드:{' '}
                     {sharedCauseKeywordsV2(
                       record,
                       item,
@@ -386,7 +413,7 @@ function HistoryDetail({
                     HI {hiChange(item.latest)}
                   </span>
 
-                  <p>{item.latest.result || '미기록'}</p>
+                  <p>{item.latest.result || inspectionResultPlaceholder(item.latest.source)}</p>
 
                   {item.evidence.map((evidence) => (
                     <button
@@ -412,23 +439,6 @@ function HistoryDetail({
           </>
         )}
       </section>
-
-      {point && (
-        <div className={styles.detailAction}>
-          <span>
-            현재 예시 진단 HI {point.hi.toFixed(2)}
-            {' / '}
-            선택 기록과 별도
-          </span>
-
-          <button
-            className={`button ${styles.diagnosisButton}`}
-            onClick={() => onDiagnosis(point.id)}
-          >
-            이 지점 상세 진단 보기
-          </button>
-        </div>
-      )}
     </>
   )
 }
@@ -443,6 +453,13 @@ interface Props {
   onEdit: (record: InspectionRecordV2) => void
 }
 
+interface HistoryView {
+  hash: string
+  filter: InspectionFilterV2
+  recordId: string | null
+  page: number
+}
+
 export default function HistoryPage({
   points,
   records,
@@ -452,8 +469,12 @@ export default function HistoryPage({
   onDiagnosis,
   onEdit,
 }: Props) {
+  const [savedView] = useState<HistoryView | null>(() => {
+    const view: HistoryView | undefined = window.history.state?.inspectionView
+    return view?.hash === window.location.hash ? view : null
+  })
   const [filter, setFilter] =
-    useState<InspectionFilterV2>({
+    useState<InspectionFilterV2>(savedView?.filter ?? {
       pointId: initialPoint,
       start: '',
       end: '',
@@ -461,7 +482,7 @@ export default function HistoryPage({
 
   const [selectedId, setSelectedId] =
     useState<string | null>(
-      initialRecord ?? null,
+      savedView ? savedView.recordId : initialRecord ?? null,
     )
 
   const [resetError, setResetError] = useState('')
@@ -478,12 +499,12 @@ export default function HistoryPage({
   const detailPanel = useRef<HTMLElement>(null)
 
   const pendingDetailFocus = useRef(
-    Boolean(initialRecord && stacked),
+    Boolean((savedView?.recordId ?? initialRecord) && stacked),
   )
 
   const [detailVisit, setDetailVisit] = useState(0)
 
-  const [page, setPage] = useState(() =>
+  const [page, setPage] = useState(() => savedView?.page ?? (
     Math.floor(
       Math.max(
         0,
@@ -498,7 +519,7 @@ export default function HistoryPage({
               record.id === initialRecord,
           ),
       ) / PAGE_SIZE,
-    ) + 1,
+    ) + 1),
   )
 
   const rangeError = Boolean(
@@ -535,6 +556,12 @@ export default function HistoryPage({
   const point = points.find(
     (item) => item.id === selected?.pointId,
   )
+  const recordId = selected?.id ?? null
+
+  useLayoutEffect(() => {
+    const inspectionView: HistoryView = { hash: window.location.hash, filter, recordId, page: currentPage }
+    window.history.replaceState({ ...window.history.state, inspectionView }, '')
+  }, [filter, recordId, currentPage])
 
   useLayoutEffect(() => {
     if (!pendingDetailFocus.current) return
@@ -661,13 +688,7 @@ export default function HistoryPage({
   return (
     <>
       <div className={styles.heading}>
-        <div>
-          <h1>점검 이력</h1>
-          <p>
-            현장 작업기록을 관리하고
-            과거 사례를 확인하세요.
-          </p>
-        </div>
+        <h1>점검 이력</h1>
 
         <div className={styles.headerActions}>
           <button
@@ -716,17 +737,6 @@ export default function HistoryPage({
           {resetError}
         </p>
       )}
-
-      <div className="sample-notice">
-        <strong>가상 데이터</strong>
-
-        <span>
-          시연용 기록과 이 브라우저에
-          등록한 기록을 표시합니다.
-          HI는 가상 시계열을 기반으로
-          자동 매핑합니다.
-        </span>
-      </div>
 
       <div className={styles.workspace}>
         <section
@@ -830,179 +840,176 @@ export default function HistoryPage({
               <span>{filtered.length}건</span>
             </h2>
 
-            <span>비가동 일시 최신순</span>
+            {selected && <span>비가동 일시 최신순</span>}
           </div>
-
-          <ScrollableTable label="점검 이력 표">
-            <table
-              className={`data-table ${styles.table}`}
-            >
-              <colgroup>
-                <col className={styles.dateColumn} />
-                <col className={styles.pointColumn} />
-                <col />
-                <col className={styles.outcomeColumn} />
-
-                {!mobileTable && (
-                  <col className={styles.sourceColumn} />
-                )}
-              </colgroup>
-
-              <thead>
-                <tr>
-                  <th>비가동 일시</th>
-                  <th>진단 지점</th>
-                  <th>이상 원인</th>
-                  <th>조치 상태</th>
-
-                  {!mobileTable && <th>담당자</th>}
-                </tr>
-              </thead>
-
-              <tbody>
-                {rows.length ? (
-                  rows.map((record) => {
-                    const date = formatDowntime(record)
-                    const split = date.split(' - ')
-
-                    return (
-                      <tr
-                        key={record.id}
-                        className={
-                          record.id === selected?.id
-                            ? styles.selectedRow
-                            : ''
-                        }
-                      >
-                        <td className={styles.date}>
-                          <time
-                            dateTime={record.inspectedOn}
-                          >
-                            <span>{split[0]}</span>
-
-                            <span className={styles.recordTime}>
-                              {split[1] ?? ''}
-                            </span>
-                          </time>
-                        </td>
-
-                        <td>
-                          {
-                            points.find(
-                              (item) =>
-                                item.id === record.pointId,
-                            )?.shortName ?? '미분류'
-                          }
-                        </td>
-
-                        <td>
-                          <button
-                            className={styles.causeButton}
-                            title={record.cause}
-                            data-record-id={record.id}
-                            aria-label={`${record.inspectedOn} ${record.cause} 기록 상세 보기`}
-                            onClick={() =>
-                              selectRecord(record.id)
-                            }
-                          >
-                            {record.cause || '원인 미기록'}
-                          </button>
-
-                          {mobileTable && (
-                            <span className={styles.mobileSource}>
-                              {record.assignee || '미기록'}
-                            </span>
-                          )}
-                        </td>
-
-                        <td>
-                          <OutcomeBadge
-                            outcome={record.outcome}
-                          />
-                        </td>
-
-                        {!mobileTable && (
-                          <td className={styles.source}>
-                            {record.assignee || '미기록'}
-                          </td>
-                        )}
-                      </tr>
-                    )
-                  })
-                ) : (
-                  <tr>
-                    <td
-                      colSpan={mobileTable ? 4 : 5}
-                      className={styles.empty}
-                    >
-                      조건에 맞는 점검 기록이 없습니다.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </ScrollableTable>
-
-          <div className={styles.pagination}>
-            <span>
-              {filtered.length
-                ? (currentPage - 1) * PAGE_SIZE + 1
-                : 0}
-              –
-              {Math.min(
-                currentPage * PAGE_SIZE,
-                filtered.length,
-              )}
-              {' / '}
-              {filtered.length}건
-            </span>
-
-            <div>
-              <button
-                className="button"
-                disabled={currentPage === 1}
-                onClick={() => {
-                  setPage(currentPage - 1)
-                  setSelectedId(null)
-                }}
-              >
-                이전
-              </button>
-
-              <span>
-                {currentPage} / {pages}
-              </span>
-
-              <button
-                className="button"
-                disabled={currentPage === pages}
-                onClick={() => {
-                  setPage(currentPage + 1)
-                  setSelectedId(null)
-                }}
-              >
-                다음
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <aside
-          ref={detailPanel}
-          tabIndex={-1}
-          className={styles.detailPanel}
-          aria-label="점검 상세 정보"
-        >
-          {stacked && selected && (
-            <button
-              className={`text-button ${styles.returnButton}`}
-              onClick={returnToList}
-            >
-              목록으로 돌아가기
-            </button>
-          )}
 
           {selected ? (
+            <>
+              <ScrollableTable label="점검 이력 표">
+                <table
+                  className={`data-table ${styles.table}`}
+                >
+                  <colgroup>
+                    <col className={styles.dateColumn} />
+                    <col className={styles.pointColumn} />
+                    <col />
+                    <col className={styles.outcomeColumn} />
+
+                    {!mobileTable && (
+                      <col className={styles.sourceColumn} />
+                    )}
+                  </colgroup>
+
+                  <thead>
+                    <tr>
+                      <th>비가동 일시</th>
+                      <th>진단 지점</th>
+                      <th>증상/이상 내용</th>
+                      <th>조치 상태</th>
+
+                      {!mobileTable && <th>담당자</th>}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {rows.map((record) => {
+                      const date = formatDowntime(record)
+                      const split = date.split(' - ')
+
+                      return (
+                        <tr
+                          key={record.id}
+                          className={
+                            record.id === selected.id
+                              ? styles.selectedRow
+                              : ''
+                          }
+                        >
+                          <td className={styles.date}>
+                            <time
+                              dateTime={record.inspectedOn}
+                            >
+                              <span>{split[0]}</span>
+
+                              <span className={styles.recordTime}>
+                                {split[1] ?? ''}
+                              </span>
+                            </time>
+                          </td>
+
+                          <td>
+                            {
+                              points.find(
+                                (item) =>
+                                  item.id === record.pointId,
+                              )?.shortName ?? '미분류'
+                            }
+                          </td>
+
+                          <td>
+                            <button
+                              className={styles.causeButton}
+                              title={record.cause}
+                              data-record-id={record.id}
+                              aria-label={`${record.inspectedOn} ${record.cause} 기록 상세 보기`}
+                              onClick={() =>
+                                selectRecord(record.id)
+                              }
+                            >
+                              {record.cause || '증상/이상 내용 미입력'}
+                            </button>
+
+                            {mobileTable && (
+                              <span className={styles.mobileSource}>
+                                {record.assignee || '미기록'}
+                              </span>
+                            )}
+                          </td>
+
+                          <td>
+                            <OutcomeBadge
+                              outcome={record.outcome}
+                            />
+                          </td>
+
+                          {!mobileTable && (
+                            <td className={styles.source}>
+                              {record.assignee || '미기록'}
+                            </td>
+                          )}
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </ScrollableTable>
+
+              <div className={styles.pagination}>
+                <span>
+                  {(currentPage - 1) * PAGE_SIZE + 1}
+                  –
+                  {Math.min(
+                    currentPage * PAGE_SIZE,
+                    filtered.length,
+                  )}
+                  {' / '}
+                  {filtered.length}건
+                </span>
+
+                <div>
+                  <button
+                    className="button"
+                    disabled={currentPage === 1}
+                    onClick={() => {
+                      setPage(currentPage - 1)
+                      setSelectedId(null)
+                    }}
+                  >
+                    이전
+                  </button>
+
+                  <span>
+                    {currentPage} / {pages}
+                  </span>
+
+                  <button
+                    className="button"
+                    disabled={currentPage === pages}
+                    onClick={() => {
+                      setPage(currentPage + 1)
+                      setSelectedId(null)
+                    }}
+                  >
+                    다음
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : !rangeError && (
+            <p className={styles.empty} role="status">
+              {filter.start || filter.end
+                ? '조건에 맞는 점검 기록이 없습니다.'
+                : '등록된 점검 기록이 없습니다.'}
+            </p>
+          )}
+        </section>
+
+        {selected && (
+          <aside
+            ref={detailPanel}
+            tabIndex={-1}
+            className={styles.detailPanel}
+            aria-label="점검 상세 정보"
+          >
+            {stacked && (
+              <button
+                className={`text-button ${styles.returnButton}`}
+                onClick={returnToList}
+              >
+                목록으로 돌아가기
+              </button>
+            )}
+
             <HistoryDetail
               key={selected.id}
               record={selected}
@@ -1012,12 +1019,8 @@ export default function HistoryPage({
               onDiagnosis={onDiagnosis}
               onEdit={onEdit}
             />
-          ) : (
-            <div className={styles.empty}>
-              목록에서 점검 기록을 선택하세요.
-            </div>
-          )}
-        </aside>
+          </aside>
+        )}
       </div>
     </>
   )

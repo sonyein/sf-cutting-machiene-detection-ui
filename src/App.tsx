@@ -117,10 +117,10 @@ export default function App() {
         {expanded && <div ref={pointMenu} id="point-navigation" className={styles.subnav}>{snapshot?.points.map((point) => <a key={point.id} href={`#/diagnosis/${point.id}`} onClick={(event) => { if (compactNav) { event.preventDefault(); navigatePoint(point.id); setExpanded(false); document.getElementById('main-content')?.focus({ preventScroll: true }) } }} aria-current={route.page === 'diagnosis' && point.id === route.pointId ? 'page' : undefined}><span>{point.number.toString().padStart(2, '0')}</span>{point.shortName}</a>)}</div>}
         <a href="#/history" className={`${styles.navItem} ${route.page === 'history' ? styles.active : ''}`} aria-current={route.page === 'history' ? 'page' : undefined}><Icon name="clock" />점검 이력</a>
       </nav>
-      <div className={styles.sidebarBottom}><button onClick={openCriteria}><Icon name="info" size={17} />HI 상태 기준</button><div><span className={styles.sampleDot} />가상 데이터 환경<p>실제 설비와 연결되지 않았습니다.</p></div></div>
+      <div className={styles.sidebarBottom}><button onClick={openCriteria}><Icon name="info" size={17} />HI 상태 기준</button></div>
     </aside>
     <div className={styles.mainArea}>
-      <header className={styles.header}><div>제1공장<span>/</span>절단 공정<span>/</span><strong>커팅기 01</strong></div><span className={styles.prototype}>프로토타입</span></header>
+      <header className={styles.header}><div>제1공장<span>/</span>절단 공정<span>/</span><strong>커팅기 01</strong></div><span className={styles.demoBadge}>시연 환경</span></header>
       <main id="main-content" className={styles.content} tabIndex={-1}>
         {history.error && <p className="error-notice" role="alert">{history.error}</p>}
         {saved && <div className="save-notice" role="status"><span>점검 기록을 이 브라우저에 저장했습니다.</span><button className="text-button" onClick={() => { navigateHistory(saved.pointId, saved.id); setSaved(null) }}>저장 이력 보기</button><button className="icon-button" aria-label="저장 알림 닫기" onClick={() => setSaved(null)}><Icon name="close" size={16} /></button></div>}
@@ -130,6 +130,6 @@ export default function App() {
       </main>
     </div>
     {criteriaOpen && <Suspense fallback={null}><CriteriaDialog onClose={closeCriteria} /></Suspense>}
-    {inspectionPoint && snapshot && <Suspense fallback={<div className="modal-loading" role="status">점검 입력을 불러오는 중입니다.</div>}><InspectionModal points={snapshot.points} initialPoint={inspectionPoint} record={editing ?? undefined} onClose={closeInspection} onSaved={onSaved} onDeleted={closeInspection} /></Suspense>}
+    {inspectionPoint && snapshot && <Suspense fallback={<div className="modal-loading" role="status">점검 입력을 불러오는 중입니다.</div>}><InspectionModal points={snapshot.points} initialPoint={inspectionPoint} initialMode={route.page === 'diagnosis' ? 'direct' : 'pdf'} record={editing ?? undefined} onClose={closeInspection} onSaved={onSaved} onDeleted={closeInspection} /></Suspense>}
   </div>
 }

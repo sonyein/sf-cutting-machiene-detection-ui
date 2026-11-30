@@ -15,6 +15,8 @@ import type {
 import {
   createInspectionDraft,
   formatDowntime,
+  inspectionAuthorError,
+  inspectionResultPlaceholder,
   validateInspectionV2,
 } from '../domain/inspectionV2'
 
@@ -35,6 +37,7 @@ import {
 import {
   InspectionFields,
 } from './InspectionFields'
+import { InspectionAuthorField } from './InspectionAuthorField'
 
 import type {
   FieldMessages,
@@ -59,6 +62,7 @@ interface Props {
   setBusy: (value: boolean) => void
   onClose: () => void
   onSaved: (record: InspectionRecordV2) => void
+  onDraftChange: (dirty: boolean) => void
 }
 
 async function matchesSample(
@@ -92,6 +96,7 @@ export default function PdfImportPanel({
   setBusy,
   onClose,
   onSaved,
+  onDraftChange,
 }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -104,6 +109,8 @@ export default function PdfImportPanel({
   const [active, setActive] = useState(0)
 
   const [error, setError] = useState('')
+  const [author, setAuthor] = useState('')
+  const [authorError, setAuthorError] = useState('')
   const [dragging, setDragging] = useState(false)
 
   const selectedCount = rows.filter(
@@ -193,8 +200,7 @@ export default function PdfImportPanel({
 
           const missing: FieldMessages = demo
             ? {
-                result: '원본에 기재되지 않은 항목입니다.',
-                outcome: '조치 결과가 기재되지 않았습니다.',
+                result: 'PDF 원본에 조치 결과가 없습니다.',
               }
             : {}
 
@@ -209,19 +215,15 @@ export default function PdfImportPanel({
         },
       )
 
+      const nextPreview = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
       setFile(next)
-      setPreview(
-        URL.createObjectURL(
-          new Blob([bytes], {
-            type: 'application/pdf',
-          }),
-        ),
-      )
+      setPreview(nextPreview)
 
       setDocumentId(id)
       setIsDemo(demo)
       setRows(nextRows)
       setActive(0)
+      onDraftChange(nextRows.some((row) => !row.duplicate))
     } catch (err) {
       setError(
         err instanceof Error
@@ -291,6 +293,13 @@ export default function PdfImportPanel({
       return
     }
 
+    const nameError = inspectionAuthorError(author, '확정자')
+    setAuthorError(nameError)
+    if (nameError) {
+      document.getElementById('pdf-inspection-author')?.focus()
+      return
+    }
+
     setBusy(true)
     setError('')
 
@@ -326,6 +335,7 @@ export default function PdfImportPanel({
               draft: row.draft,
               origin: row.origin,
             })),
+          author,
         )
 
       committed = true
@@ -432,9 +442,7 @@ export default function PdfImportPanel({
           </div>
 
           <p className={styles.note}>
-            예시 PDF는 사전에 구성된 자동 입력 결과를
-            제공합니다. 실제 OCR은 연동되지 않았으며
-            파일은 외부 서버로 전송되지 않습니다.
+            예시 PDF만 자동 입력됩니다. 다른 PDF는 원본을 보며 입력하세요.
           </p>
         </div>
       ) : (
@@ -481,11 +489,7 @@ export default function PdfImportPanel({
               <span>{selectedCount}건 선택</span>
             </div>
 
-            <p className={styles.note}>
-              {isDemo
-                ? '시연용 추출 결과입니다. 등록 전 내용을 확인하세요.'
-                : '예시 PDF와 일치하지 않습니다. 원본을 보면서 내용을 입력하세요.'}
-            </p>
+            {isDemo && <p className={styles.note}>등록 전 추출 내용을 확인하세요.</p>}
 
             <div className={styles.importList}>
               {rows.map((row, index) => (
@@ -524,7 +528,7 @@ export default function PdfImportPanel({
                     </span>
 
                     <strong>
-                      {row.draft.cause || '이상 원인 미기록'}
+                      {row.draft.cause || '증상/이상 내용 미입력'}
                     </strong>
                   </button>
 
@@ -554,16 +558,32 @@ export default function PdfImportPanel({
                     disabled={busy}
                   >
                     <InspectionFields
+                      idPrefix="pdf-inspection"
                       points={points}
                       draft={current.draft}
                       errors={current.errors}
                       warnings={current.warnings}
                       missing={current.missing}
+                      resultPlaceholder={inspectionResultPlaceholder(current.origin.source)}
                       onChange={updateRow}
                     />
                   </fieldset>
                 )}
               </>
+            )}
+
+            {selectedCount > 0 && (
+              <InspectionAuthorField
+                id="pdf-inspection-author"
+                role="확정자"
+                name={author}
+                error={authorError}
+                disabled={busy}
+                onChange={(name) => {
+                  setAuthor(name)
+                  setAuthorError('')
+                }}
+              />
             )}
           </section>
         </div>

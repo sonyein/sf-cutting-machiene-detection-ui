@@ -70,8 +70,8 @@ it('임계값 이내와 초과를 구분한다', () => {
   expect(normal.outside).toBe(false)
   expect(abnormal.outside).toBe(true)
 
-  expect(abnormal.evidence).toContain('3.00')
-  expect(abnormal.evidence).toContain('2.50')
+  expect(normal.evidence.split('\n')).toEqual(['진동: 기준 이내', 'RMS 2.00 mm/s'])
+  expect(abnormal.evidence.split('\n')).toEqual(['진동: 기준 밖', 'RMS 3.00 mm/s (기준 2.50 이하 mm/s)'])
 })
 
 it('임계값과 정확히 같으면 기준 이내이다', () => {
@@ -127,7 +127,7 @@ it('모든 비교 기준 충족 시 정기 점검을 유지한다', () => {
   ])
 
   expect(result.action).toBe('정기 점검 유지')
-  expect(result.summary).toBe('특징값 기준 이내')
+  expect(result.evidence.map((item) => item.split('\n')[0])).toEqual(['진동: 기준 이내', '전류: 기준 이내'])
 })
 
 it('계산 불가 데이터를 정상으로 처리하지 않는다', () => {
@@ -152,6 +152,10 @@ it('실제 예시 원신호에서 지점별 점검을 생성한다', () => {
   const hydraulic = getOverviewGuidance('hydraulic')
   const motor = getOverviewGuidance('motor')
   const feed = getOverviewGuidance('feed')
+
+  const [status, ...features] = blade.evidence[0].split('\n')
+  expect(status).toBe('진동: 기준 밖')
+  expect(features.map((line) => line.split(' ')[0])).toEqual(['RMS', '첨도', '표준편차', '피크'])
 
   expect(blade.action).toContain(
     '커팅날 마모 및 체결 상태 확인',

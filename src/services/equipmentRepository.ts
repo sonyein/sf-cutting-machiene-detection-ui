@@ -9,14 +9,20 @@ import type {
 import {
   demoEquipment,
   getDemoHealthTrend,
+  getDemoReadings,
 } from '../data/demoScenario'
+
+export interface HealthTrendRange {
+  start: number
+  end: number
+}
 
 export interface EquipmentRepository {
   getSnapshot(): Promise<EquipmentSnapshot>
 
   getHealthTrend(
     pointId: PointId,
-    period: TrendPeriod,
+    period: TrendPeriod | HealthTrendRange,
   ): Reading[]
 }
 
@@ -28,6 +34,12 @@ export const equipmentRepository: EquipmentRepository = {
   },
 
   getHealthTrend(pointId, period) {
+    if (typeof period !== 'string') {
+      return getDemoReadings(pointId).filter(
+        (reading) => reading.timestamp >= period.start && reading.timestamp <= period.end,
+      )
+    }
+
     const key = `${pointId}:${period}`
 
     const cached = cache.get(key)

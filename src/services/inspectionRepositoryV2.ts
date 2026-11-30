@@ -4,6 +4,7 @@ import { isInspectionRecord } from '../domain/inspections'
 import {
   isInspectionRecordV2,
   isValidHI,
+  inspectionAuthorError,
   migrateLegacyRecord,
   normalizeDraft,
   sortInspectionsV2,
@@ -47,15 +48,18 @@ export interface InspectionRepositoryV2 {
   save(
     draft: InspectionDraftV2,
     origin?: InspectionOrigin,
+    confirmedBy?: string,
   ): Promise<InspectionRecordV2>
 
   saveBatch(
     items: InspectionImportItem[],
+    confirmedBy?: string,
   ): Promise<InspectionRecordV2[]>
 
   update(
     id: string,
     draft: InspectionDraftV2,
+    editedBy?: string,
   ): Promise<InspectionRecordV2>
 
   remove(id: string): Promise<void>
@@ -70,6 +74,7 @@ export function createInspectionRepositoryV2(
     hiBefore: null,
     hiAfter: null,
   }),
+  normalizeStoredRecord: (record: InspectionRecordV2) => InspectionRecordV2 = (record) => record,
 ): InspectionRepositoryV2 {
   let state: InspectionStateV2 | undefined
   const listeners = new Set<() => void>()
@@ -112,7 +117,7 @@ export function createInspectionRepositoryV2(
           throw new Error('Invalid v2 data')
         }
 
-        return success(envelope.records)
+        return success(envelope.records.map(normalizeStoredRecord))
       }
 
       // v2가 없는 경우 기존 사용자 기록을 확인
@@ -235,11 +240,11 @@ export function createInspectionRepositoryV2(
   function createRecord(
     draft: InspectionDraftV2,
     origin: InspectionOrigin,
+    confirmedBy?: string,
+    now = new Date().toISOString(),
   ): InspectionRecordV2 {
     const normalized = normalizeDraft(draft)
     validate(normalized)
-
-    const now = new Date().toISOString()
 
     return {
       ...normalized,
@@ -248,12 +253,23 @@ export function createInspectionRepositoryV2(
       id: crypto.randomUUID(),
       createdAt: now,
       updatedAt: now,
+      confirmedBy,
       source: origin.source,
 
       documentId: origin.documentId ?? null,
       originalText: origin.originalText ?? null,
       demoKey: origin.demoKey ?? null,
     }
+  }
+
+  function normalizeAuthor(
+    name: string | undefined,
+    role: '확정자' | '수정자',
+  ): string | undefined {
+    if (name === undefined) return undefined
+    const error = inspectionAuthorError(name, role)
+    if (error) throw new Error(error)
+    return name.trim()
   }
 
   function isDuplicate(
@@ -303,9 +319,11 @@ export function createInspectionRepositoryV2(
     async save(
       draft,
       origin = { source: 'user' },
+      confirmedBy,
     ) {
       const current = readWritable()
-      const record = createRecord(draft, origin)
+      const author = normalizeAuthor(confirmedBy, '확정자')
+      const record = createRecord(draft, origin, author)
 
       if (isDuplicate(record, current.records)) {
         throw new Error('이미 등록된 기록입니다.')
@@ -316,15 +334,19 @@ export function createInspectionRepositoryV2(
       return record
     },
 
-    async saveBatch(items) {
+    async saveBatch(items, confirmedBy) {
       const current = readWritable()
 
       const created: InspectionRecordV2[] = []
+      const author = normalizeAuthor(confirmedBy, '확정자')
+      const now = new Date().toISOString()
 
       for (const item of items) {
         const record = createRecord(
           item.draft,
           item.origin,
+          author,
+          now,
         )
 
         if (
@@ -350,7 +372,7 @@ export function createInspectionRepositoryV2(
       return created
     },
 
-    async update(id, draft) {
+    async update(id, draft, editedBy) {
       const current = readWritable()
 
       const existing = current.records.find(
@@ -363,12 +385,14 @@ export function createInspectionRepositoryV2(
 
       const normalized = normalizeDraft(draft)
       validate(normalized)
+      const author = normalizeAuthor(editedBy, '수정자')
 
       const updated: InspectionRecordV2 = {
         ...existing,
         ...normalized,
         ...getHealth(normalized),
         updatedAt: new Date().toISOString(),
+        lastEditedBy: author,
       }
 
       const others = current.records.filter(

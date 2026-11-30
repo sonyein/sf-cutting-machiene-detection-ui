@@ -1,11 +1,13 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import type { EquipmentSnapshot, PointId, TrendPeriod } from '../domain/types'
 import type { InspectionRecordV2 as InspectionRecord } from '../domain/inspectionV2'
-import { classifyHealth, countHealthStates, HEALTH_ORDER, HEALTH_STATES, overallHealth } from '../domain/health'
+import { countHealthStates, HEALTH_ORDER, HEALTH_STATES, overallHealth } from '../domain/health'
+import { formatKstDateTime } from '../domain/time'
 import { Icon } from '../components/Icon'
+import { InfoTooltip } from '../components/InfoTooltip'
 import { StatusBadge } from '../components/StatusBadge'
 import { MachineDiagram } from '../components/MachineDiagram'
-import { overviewGuidance } from '../data/overviewGuidance'
+import { DIAGNOSIS_EVIDENCE_DESCRIPTION, overviewGuidance } from '../data/overviewGuidance'
 import styles from './OverviewPage.module.css'
 import { TrendRange } from '../components/TrendRange'
 import { COMPACT_OVERVIEW_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
@@ -17,36 +19,48 @@ const pointColors: Record<PointId, string> = { blade: '#3182f6', hydraulic: '#fe
 const periodLabels: Record<TrendPeriod, string> = { '8h': '8시간', '24h': '24시간', '7d': '7일' }
 
 export default function OverviewPage({ snapshot, selected, records, onSelect, onNavigate, onOpenCriteria, onHistory }: Props) {
-  const [period, setPeriod] = useState<TrendPeriod>('24h')
+  const [period, setPeriod] = useState<TrendPeriod>('7d')
   const compact = useMediaQuery(COMPACT_OVERVIEW_QUERY)
+  const detailRef = useRef<HTMLElement>(null)
   const hi = useMemo(() => overallHealth(snapshot.points.map((point) => point.hi)), [snapshot])
   const counts = useMemo(() => countHealthStates(snapshot.points.map((point) => point.hi)), [snapshot])
   const point = snapshot.points.find((item) => item.id === selected)!
-  const state = classifyHealth(point.hi)
   const latest = records.find((record) => record.pointId === selected)
-  const captureParts = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Seoul' }).formatToParts(new Date(snapshot.capturedAt))
-  const capture = Object.fromEntries(captureParts.map((part) => [part.type, part.value]))
-  const pointDetail = <section className={styles.pointDetail} aria-labelledby="selected-point-heading" aria-live="polite">
+
+  function selectFromList(id: PointId) {
+    onSelect(id)
+    if (compact) detailRef.current?.scrollIntoView?.({ block: 'start' })
+  }
+
+  const pointDetail = <section ref={detailRef} className={styles.pointDetail} aria-labelledby="selected-point-heading" aria-live="polite">
     <div className={styles.detailEyebrow}><span>선택 지점</span><span>{point.number.toString().padStart(2, '0')}</span></div>
-    <h3 id="selected-point-heading">{point.name}</h3>
+    <div className={styles.selectedHeading}>
+      <h3 id="selected-point-heading">{point.name}</h3>
+      <button className={`button primary ${styles.detailButton}`} onClick={() => onNavigate(selected)}>상세 진단 보기</button>
+    </div>
     <dl className={styles.statusFacts}>
-      <div><dt>현재 상태</dt><dd><StatusBadge hi={point.hi} subtle /><span>{HEALTH_STATES[state].action}</span></dd></div>
+      <div><dt>현재 상태</dt><dd><StatusBadge hi={point.hi} subtle /></dd></div>
       <div><dt>현재 HI</dt><dd><strong>{point.hi.toFixed(2)}</strong></dd></div>
     </dl>
     <dl className={styles.detailFields}>
-      <div className={styles.detailField}><dt>판단 근거 (최근 30초)</dt><dd>{overviewGuidance[point.id].evidence.map((reason) => <p key={reason}>{reason}</p>)}</dd></div>
+      <div className={`${styles.detailField} ${styles.evidenceField}`}>
+        <dt>판단 근거 (기록 마지막 30초)<InfoTooltip label="판단 근거 설명">{DIAGNOSIS_EVIDENCE_DESCRIPTION}</InfoTooltip></dt>
+        <dd>{overviewGuidance[point.id].evidence.map((reason) => <p key={reason}>{reason}</p>)}</dd>
+      </div>
       <div className={styles.detailField}><dt>권장 점검</dt><dd>{overviewGuidance[point.id].action}</dd></div>
-      <div className={`${styles.detailField} ${styles.inspectionField}`}><dt>최근 점검<span>{!latest ? '기록 없음' : latest.source === 'mock' ? '예시 이력' : latest.source === 'demo-pdf' || latest.source === 'pdf' ? 'PDF 등록' : '직접 입력'}</span></dt><dd>{latest ? <><time dateTime={latest.inspectedOn}>{latest.inspectedOn.replaceAll('-', '.')}</time><button className={styles.inspectionLink} onClick={() => onHistory(point.id, latest.id)}>{latest.action}</button><span className={styles.inspectionResult}>가동 재개 후 HI {latest.hiAfter === null ? '미수집' : latest.hiAfter.toFixed(2)}</span></> : '등록된 기록이 없습니다.'}</dd></div>
+      <div className={`${styles.detailField} ${styles.inspectionField}`}><dt>최근 점검{latest && <span>{latest.source === 'mock' ? '예시 이력' : latest.source === 'demo-pdf' || latest.source === 'pdf' ? 'PDF 등록' : '직접 입력'}</span>}</dt><dd>{latest ? <><time dateTime={latest.inspectedOn}>{latest.inspectedOn.replaceAll('-', '.')}</time><button className={styles.inspectionLink} onClick={() => onHistory(point.id, latest.id)}>{latest.action}</button><span className={styles.inspectionResult}>가동 재개 후 HI {latest.hiAfter === null ? '미수집' : latest.hiAfter.toFixed(2)}</span></> : '기록 없음'}</dd></div>
     </dl>
-    <div className={styles.detailActions}><button className={`button primary ${styles.detailButton}`} onClick={() => onNavigate(selected)}>상세 진단 보기</button></div>
   </section>
 
   return <>
-    <div className={styles.pageHeading}><div><h1>설비 전체 진단</h1><p>설비 상태를 확인하고 점검할 지점을 선택하세요.</p></div><button className="button" onClick={onOpenCriteria}><Icon name="info" size={16} />상태 기준</button></div>
-    <div className={styles.sampleNotice}><span className={styles.sampleBadge}>가상 데이터</span><span>화면의 센서값과 진단 결과는 시연용 예시입니다. 실제 설비와 연결되지 않았습니다.</span><span className={styles.captureTime}>기준 시각 {capture.year}.{capture.month}.{capture.day} {capture.hour}:{capture.minute}</span></div>
+    <div className={styles.pageHeading}><h1>설비 전체 진단</h1><button className="button" onClick={onOpenCriteria}><Icon name="info" size={16} />상태 기준</button></div>
     <section className={styles.summary} aria-label="설비 상태 요약">
       <div className={styles.equipmentIdentity}><span className={styles.equipmentId}>{snapshot.id}</span><strong>{snapshot.name}</strong><span>{snapshot.location}</span></div>
-      <div className={styles.overall}><div className={styles.metricLabel}>설비 전체 HI<button className="text-button" onClick={onOpenCriteria} aria-label="설비 전체 HI 산정 기준"><Icon name="info" size={13} /></button></div><div className={styles.overallValue}><strong>{hi.toFixed(2)}</strong><StatusBadge hi={hi} subtle /></div><span className={styles.overallHint}>4개 진단 지점 HI의 최댓값</span></div>
+      <div className={styles.overall}>
+        <div className={styles.metricLabel}>설비 전체 HI<button className="text-button" onClick={onOpenCriteria} aria-label="설비 전체 HI 산정 기준"><Icon name="info" size={13} /></button></div>
+        <div className={styles.overallValue}><strong>{hi.toFixed(2)}</strong><StatusBadge hi={hi} subtle /></div>
+        <div className={styles.captureTime}>HI 기준 시각 <time dateTime={snapshot.capturedAt}>{formatKstDateTime(snapshot.capturedAt)} KST</time></div>
+      </div>
       <div className={styles.stateCounts}>{HEALTH_ORDER.map((status) => <div key={status} className={styles[status]}><span><i />{HEALTH_STATES[status].label}</span><strong>{counts[status]}<small>지점</small></strong></div>)}</div>
     </section>
     <div className={styles.workspace}>
@@ -92,10 +106,10 @@ export default function OverviewPage({ snapshot, selected, records, onSelect, on
       <section className={styles.pointPanel} aria-labelledby="points-heading">
         <div className={styles.panelHeading}><h2 id="points-heading">진단 지점</h2><span className={styles.pointCount}>4개 지점</span></div>
         <div className={styles.pointList} aria-label="진단 지점 선택">
-          <div className={styles.listHeader} aria-hidden="true"><span>번호</span><span>지점 / 상태 설명</span><span>HI</span><span>상태</span></div>
-          {snapshot.points.map((item) => <button key={item.id} className={`${styles.pointRow} ${item.id === selected ? styles.pointSelected : ''}`} aria-pressed={item.id === selected} onClick={() => onSelect(item.id)}>
+          <div className={styles.listHeader} aria-hidden="true"><span>번호</span><span>지점</span><span>HI</span><span>상태</span></div>
+          {snapshot.points.map((item) => <button key={item.id} className={`${styles.pointRow} ${item.id === selected ? styles.pointSelected : ''}`} aria-pressed={item.id === selected} onClick={() => selectFromList(item.id)}>
             <span className={styles.pointNumber}>{item.number.toString().padStart(2, '0')}</span>
-            <span className={styles.pointText}><strong>{item.name}</strong><span title={overviewGuidance[item.id].summary}>{overviewGuidance[item.id].summary}</span></span>
+            <strong className={styles.pointText}>{item.name}</strong>
             <span className={styles.pointHi}>{item.hi.toFixed(2)}</span>
             <StatusBadge hi={item.hi} subtle />
           </button>)}
@@ -103,6 +117,5 @@ export default function OverviewPage({ snapshot, selected, records, onSelect, on
         {!compact && pointDetail}
       </section>
     </div>
-    <footer className={styles.pageFooter}><span>판단 근거는 예시 원신호의 최근 30초와 임계값을 비교한 결과입니다. HI는 별도의 가상 데이터입니다.</span><span>설비 진단 프로토타입 · v0.1</span></footer>
   </>
 }

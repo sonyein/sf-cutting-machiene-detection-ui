@@ -21,15 +21,12 @@
 .subnav a:hover, .subnav a[aria-current] { background: var(--background); color: var(--blue-700); }
 .sidebarBottom { margin-top: auto; padding: 24px 20px; }
 .sidebarBottom button { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--secondary); padding: 8px 4px; font-size: 12px; }
-.sidebarBottom > div { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--secondary); font-size: 12px; }
-.sidebarBottom p { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
-.sampleDot { display: inline-block; height: 5px; width: 5px; margin-right: 6px; background: var(--muted); border-radius: 50%; vertical-align: middle; }
 .mainArea { flex: 1; min-width: 0; }
 .header { height: 64px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; background: var(--surface); font-size: 12px; color: var(--secondary); }
 .header > div { display: flex; align-items: center; gap: 14px; }
 .header > div > span { color: #d1d6db; }
 .header strong { font-weight: 500; color: var(--gray-700); }
-.prototype { padding: 3px 7px; border: 1px solid var(--border); border-radius: 4px; font-size: 12px; }
+.demoBadge { padding: 3px 7px; border: 1px solid var(--border); border-radius: 4px; font-size: 12px; }
 .content { max-width: 1648px; margin: 0 auto; padding: 24px 32px 28px; }
 .content:focus { outline: none; }
 @media (min-width: 1700px) { .content { padding-top: 32px; } }

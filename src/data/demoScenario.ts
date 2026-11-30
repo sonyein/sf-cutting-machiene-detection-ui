@@ -13,8 +13,10 @@ import type {
 } from '../domain/inspectionV2'
 
 import {
+  createInspectionDraft,
   parseKstDateTime,
 } from '../domain/inspectionV2'
+import { formatKstDateTime } from '../domain/time'
 
 import { mockEquipment } from './mockEquipment'
 
@@ -37,6 +39,12 @@ export const DEMO_PDF_FILENAME =
 
 const startTime = Date.parse(DEMO_START_AT)
 const endTime = Date.parse(DEMO_CAPTURED_AT)
+
+export function createDemoInspectionDraft(pointId: PointId): InspectionDraftV2 {
+  const draft = createInspectionDraft(pointId)
+  const lastFullDate = formatKstDateTime(endTime - 86_400_000).slice(0, 10).replaceAll('.', '-')
+  return draft.inspectedOn <= lastFullDate ? draft : { ...draft, inspectedOn: lastFullDate }
+}
 
 // ==================================================
 // 2. 시연용 작업기록
@@ -61,7 +69,8 @@ const events: DemoEvent[] = [
       endedAt: '2026-11-15T14:40',
       assignee: '김현우',
       downtimeType: 'fault',
-      cause: '절삭 중 진동 증가 및 커팅날 체결 불량',
+      cause: '절삭 중 진동 증가',
+      suspectedCause: '커팅날 체결 불량',
       action: '커팅날 체결 상태 재조정',
       result: '체결 상태 재조정 후 진동 감소 확인',
       outcome: 'improved',
@@ -80,7 +89,8 @@ const events: DemoEvent[] = [
       endedAt: '2026-11-20T13:40',
       assignee: '박지훈',
       downtimeType: 'fault',
-      cause: '커팅날 마모 및 절삭 진동 증가',
+      cause: '절삭 중 진동 증가',
+      suspectedCause: '커팅날 마모',
       action: '커팅날 교체',
       result: '교체 후 정상 가동 및 진동 감소 확인',
       outcome: 'resolved',
@@ -139,7 +149,8 @@ const events: DemoEvent[] = [
       endedAt: '2026-11-27T09:00',
       assignee: '이민수',
       downtimeType: 'fault',
-      cause: '절삭 중 진동 증가 및 커팅날 마모',
+      cause: '절삭 중 진동 증가',
+      suspectedCause: '커팅날 마모',
       action: '커팅날 교체',
       result: '',
       outcome: 'unknown',
@@ -151,6 +162,24 @@ const events: DemoEvent[] = [
     pdfRow: true,
   },
 ]
+
+const originalDemoSymptoms = new Map([
+  ['demo-seed-01', '절삭 중 진동 증가 및 커팅날 체결 불량'],
+  ['demo-seed-02', '커팅날 마모 및 절삭 진동 증가'],
+  ['demo-pdf-03', '절삭 중 진동 증가 및 커팅날 마모'],
+])
+
+export function normalizeStoredDemoInspection(record: InspectionRecordV2): InspectionRecordV2 {
+  if (record.suspectedCause?.trim() || record.lastEditedBy) return record
+
+  const demoId = record.source === 'demo-pdf' ? record.demoKey : record.source === 'mock' ? record.id : null
+  if (!demoId || originalDemoSymptoms.get(demoId) !== record.cause) return record
+
+  const draft = events.find((event) => event.id === demoId)?.draft
+  if (!draft?.suspectedCause) return record
+
+  return { ...record, cause: draft.cause, suspectedCause: draft.suspectedCause }
+}
 
 // ==================================================
 // 3. 공통 가상 HI 시계열
@@ -469,6 +498,27 @@ export function resolveDemoHealth(
         ? null
         : findReading(readings, end, 'after'),
   }
+}
+
+export function getInspectionHiRange(
+  draft: Pick<InspectionDraftV2, 'pointId' | 'startedAt' | 'endedAt'>,
+) {
+  const startedAt = parseKstDateTime(draft.startedAt)
+  const endedAt = parseKstDateTime(draft.endedAt)
+  if (!draft.pointId || startedAt === null || startedAt > endTime) return null
+
+  const recordEnd = endedAt ?? startedAt
+  if (recordEnd < startTime || recordEnd < startedAt) return null
+
+  const hour = 60 * 60_000
+  const start = Math.max(startTime, startedAt - hour)
+  const end = Math.min(endTime, endedAt === null ? startedAt : endedAt + hour)
+  if (start >= end) return null
+
+  const hasReadings = getDemoReadings(draft.pointId).some(
+    (reading) => reading.timestamp >= start && reading.timestamp <= end,
+  )
+  return hasReadings ? { start, end } : null
 }
 
 // ==================================================

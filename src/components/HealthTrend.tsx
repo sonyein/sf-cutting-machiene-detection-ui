@@ -43,6 +43,8 @@ import {
 import {
   equipmentRepository,
 } from '../services/equipmentRepository'
+import type { HealthTrendRange } from '../services/equipmentRepository'
+import { formatKstDateTime } from '../domain/time'
 
 ChartJS.register(
   LinearScale,
@@ -67,7 +69,8 @@ const colors: Record<PointId, string> = {
 interface Props {
   points: DiagnosticPoint[]
   selected: PointId
-  period: TrendPeriod
+  period?: TrendPeriod
+  range?: HealthTrendRange
   records?: InspectionRecordV2[]
 
   onHistory?: (
@@ -87,7 +90,8 @@ const EMPTY_RECORDS: InspectionRecordV2[] = []
 export default memo(function HealthTrend({
   points,
   selected,
-  period,
+  period = '24h',
+  range,
   records = EMPTY_RECORDS,
   onHistory,
 }: Props) {
@@ -122,24 +126,25 @@ export default memo(function HealthTrend({
       },
     )
 
-    const reference =
-      equipmentRepository.getHealthTrend(
-        points[0].id,
-        period,
-      )
+    const series = points.map((point) => ({
+      point,
+      readings: equipmentRepository.getHealthTrend(point.id, range ?? period),
+    }))
 
-    const start = reference[0].timestamp
-    const end = reference.at(-1)!.timestamp
+    const reference = series[0].readings
+    const start = range?.start ?? reference[0].timestamp
+    const end = range?.end ?? reference.at(-1)!.timestamp
+    const spansDates = Boolean(range && formatKstDateTime(start).slice(0, 10) !== formatKstDateTime(end).slice(0, 10))
+    const formatTick = spansDates ? formatTime : new Intl.DateTimeFormat(
+      'ko-KR',
+      period === '7d'
+        ? { month: '2-digit', day: '2-digit', timeZone: 'Asia/Seoul' }
+        : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Seoul' },
+    )
 
     return {
       datasets: [
-        ...points.map((point) => {
-          const readings =
-            equipmentRepository.getHealthTrend(
-              point.id,
-              period,
-            )
-
+        ...series.map(({ point, readings }) => {
           return {
             label: point.name,
 
@@ -153,7 +158,7 @@ export default memo(function HealthTrend({
             borderWidth:
               selected === point.id ? 2 : 1.4,
 
-            pointRadius: 0,
+            pointRadius: readings.length === 1 ? 3 : 0,
             pointHitRadius: 8,
             pointHoverRadius: 3,
 
@@ -187,10 +192,13 @@ export default memo(function HealthTrend({
       ],
 
       formatTime,
+      formatTick,
+      spansDates,
       start,
       end,
+      selectedReadings: series.find(({ point }) => point.id === selected)?.readings ?? [],
     }
-  }, [points, selected, period])
+  }, [points, selected, period, range])
 
   // 선택 지점에 해당하는 비가동 기록
 
@@ -361,7 +369,7 @@ export default memo(function HealthTrend({
         (a, b) => b.start - a.start,
       )[0]
 
-      if (latest && chartArea.width >= 120) {
+      if (!range && latest && chartArea.width >= 120) {
         const { left, right } =
           getMarkerBounds(chart, latest)
 
@@ -488,11 +496,7 @@ export default memo(function HealthTrend({
         )
 
         // 실제 시연 시계열에서 매핑된 HI 측정값 강조
-        const readings =
-          equipmentRepository.getHealthTrend(
-            selected,
-            period,
-          )
+        const readings = data.selectedReadings
 
         const beforeReading = [...readings]
           .reverse()
@@ -599,7 +603,7 @@ export default memo(function HealthTrend({
 
     layout: {
       padding: {
-        top: markers.length ? 44 : 0,
+        top: !range && markers.length ? 44 : 0,
       },
     },
 
@@ -650,7 +654,7 @@ export default memo(function HealthTrend({
               ?? '—'
             }`,
 
-            '클릭하여 점검 기록 보기',
+            ...(onHistory ? ['클릭하여 점검 기록 보기'] : []),
           ].join('\n')
         : ''
     },
@@ -717,28 +721,12 @@ export default memo(function HealthTrend({
         max: data.end,
 
         ticks: {
-          maxTicksLimit:
-            period === '7d' ? 7 : 6,
+          maxTicksLimit: data.spansDates ? 4 : period === '7d' ? 7 : 6,
 
           maxRotation: 0,
           padding: 8,
 
-          callback: (value) =>
-            new Intl.DateTimeFormat(
-              'ko-KR',
-              period === '7d'
-                ? {
-                    month: '2-digit',
-                    day: '2-digit',
-                    timeZone: 'Asia/Seoul',
-                  }
-                : {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hourCycle: 'h23',
-                    timeZone: 'Asia/Seoul',
-                  },
-            ).format(Number(value)),
+          callback: (value) => data.formatTick.format(Number(value)),
         },
 
         border: {
@@ -758,6 +746,7 @@ export default memo(function HealthTrend({
   const chartKey = JSON.stringify([
     selected,
     period,
+    range,
     markers.map((marker) => [
       marker.record.id,
       marker.start,
@@ -777,7 +766,7 @@ export default memo(function HealthTrend({
       options={options}
       plugins={[downtimePlugin]}
       aria-label={
-        `진단 지점 ${points.length}개의 가상 HI 추이. ` +
+        (range ? '선택 기록의 시연용 HI 추이. ' : `진단 지점 ${points.length}개의 가상 HI 추이. `) +
         `비가동 기록 ${markers.length}건 표시.`
       }
       role="img"

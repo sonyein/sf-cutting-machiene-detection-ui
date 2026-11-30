@@ -2,13 +2,15 @@
 .backRow label { display: flex; align-items: center; gap: 8px; color: var(--secondary); font-size: 12px; }
 .backRow select { max-width: 200px; padding: 6px 8px; min-height: 32px; }
 .heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 20px; }
-.heading p { margin: 0; color: var(--secondary); font-size: 13px; }
+.heading h1 { margin: 0; }
 .headingActions { display: flex; align-items: center; gap: 24px; }
 .headingActions > button { height: 42px; border-radius: 8px; white-space: nowrap; }
 .currentHi { display: flex; align-items: center; gap: 8px; }
 .currentHi > span:first-child { font-size: 12px; color: var(--secondary); white-space: nowrap; }
 .currentHi strong { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.analysisWorkspace { display: grid; grid-template-columns: minmax(0,1fr) 384px; gap: 24px; align-items: stretch; margin: 24px 0; }
+.captureTime { color: var(--secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.captureTime time { white-space: nowrap; }
+.analysisWorkspace { display: grid; grid-template-columns: minmax(0,1fr) 384px; gap: 24px; align-items: start; margin: 24px 0; }
 .signalPanel, .context, .featuresAndTrend { border: 1px solid var(--border); background: white; border-radius: 8px; min-width: 0; overflow: hidden; }
 .panelHeading { padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--border); }
 .panelHeading h2 { margin: 0; font-size: 15px; }
@@ -30,15 +32,17 @@
 .playback > input { display: block; width: 100%; margin: 16px 0 8px; accent-color: var(--blue); padding: 0; min-height: 16px; }
 .playbackCaption { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--gray-700); font-variant-numeric: tabular-nums; }
 .playbackHint { margin: 8px 0 0; font-size: 12px; color: var(--secondary); line-height: 1.6; }
-.context { padding: 20px 24px; }
-.contextHeading { display: flex; justify-content: space-between; align-items: center; }
-.contextHeading h2 { margin: 0; font-size: 15px; }
-.contextFields { margin: 24px 0; }
-.contextFields > div + div { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
-.contextFields dt { font-size: 12px; color: var(--secondary); margin-bottom: 8px; }
-.contextFields dd { margin: 0; font-size: 13px; color: var(--gray-700); line-height: 1.7; }
+.context { padding: 16px 20px; }
+.contextHeading { margin: 0; font-size: 15px; }
+.contextFields { display: grid; row-gap: 12px; margin: 12px 0 14px; }
+.contextFields:last-child { margin-bottom: 0; }
+.contextFields > div + div { padding-top: 12px; border-top: 1px solid var(--border); }
+.contextFields dt { font-size: 12px; color: var(--secondary); margin-bottom: 4px; }
+.contextFields dd { margin: 0; font-size: 13px; color: var(--gray-700); line-height: 1.55; }
 .contextFields p { margin: 0; }
-.contextFields p + p { margin-top: 4px; }
+.evidence p { white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+.evidence p::first-line { font-weight: 600; }
+.evidence p + p { margin-top: 6px; }
 .recordLink { display: block; border: 0; background: transparent; color: var(--blue-700); padding: 0; margin-bottom: 8px; text-align: left; font-size: 13px; line-height: 1.6; }
 .recordLink:hover { text-decoration: underline; }
 .contextFields .historyResult { margin-top: 6px; }
@@ -50,7 +54,7 @@
 .hiChart { height: 210px; padding: 16px 20px 0; }
 .calculationNote { font-size: 12px; color: var(--secondary); padding: 12px 24px 16px; margin: 0; line-height: 1.7; }
 @media(max-width:1250px) { .analysisWorkspace { grid-template-columns: minmax(0,1fr) 320px; gap: 16px; } .signalToolbar { flex-wrap: wrap; } .playbackButtons { gap: 12px; flex-wrap: wrap; } .featuresAndTrend { grid-template-columns: 1fr; } .trend { border-left: 0; border-top: 1px solid var(--border); } .headingActions { gap: 16px; } }
-@media(max-width:1050px) { .heading { align-items: flex-start; } .headingActions { flex-direction: column; align-items: flex-end; gap: 8px; } .analysisWorkspace { grid-template-columns: minmax(0,1fr); } .contextFields { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .contextFields > div + div { margin: 0; padding: 0; border: 0; } .contextFields > div:last-child { grid-column: 1 / -1; } }
+@media(max-width:1050px) { .heading { align-items: flex-start; } .headingActions { flex-direction: column; align-items: flex-end; gap: 8px; } .analysisWorkspace { grid-template-columns: minmax(0,1fr); } .contextFields { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 16px; } .contextFields > div + div { padding-top: 0; border: 0; } .contextFields > div:last-child { grid-column: 1 / -1; } }
 @media(max-width:600px) { .heading { flex-direction: column; gap: 16px; } .heading h1 { font-size: 21px; } .headingActions { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; } .backRow label { font-size: 0; } .backRow select { font-size: 12px; max-width: 148px; } .panelHeading, .context { padding: 16px; } .sensorTabs { padding: 0 16px; gap: 20px; } .signalToolbar, .playback { padding: 12px 16px; } .signalChart { margin: 8px; height: 230px; } .playbackButtons { gap: 8px; } .playbackButtons label { font-size: 0; } .contextFields { grid-template-columns: 1fr; } .calculationNote { padding: 12px 16px; } }
 @media(max-width:600px) {
   .backRow, .headingActions, .panelHeading { flex-wrap: wrap; gap: 8px 12px; }

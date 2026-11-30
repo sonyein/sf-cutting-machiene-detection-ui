@@ -3,20 +3,24 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest'
 
 import {
   DEMO_CAPTURED_AT,
+  createDemoInspectionDraft,
   demoEquipment,
   demoSeedInspections,
   getDemoImportItems,
   getDemoReadings,
   getDemoHealthTrend,
+  normalizeStoredDemoInspection,
   resolveDemoHealth,
 } from '../src/data/demoScenario'
 
 import {
   createInspectionRepositoryV2,
+  INSPECTION_STORAGE_KEY_V2,
 } from '../src/services/inspectionRepositoryV2'
 
 import {
@@ -235,6 +239,46 @@ describe('HI 자동 매핑', () => {
 })
 
 describe('발표 시연 전체 데이터 흐름', () => {
+  it('시연 범위 이후에 직접 입력을 시작해도 HI를 조회할 수 있는 일자를 기본으로 표시한다', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2026-11-30T10:00:00+09:00'))
+      const draft = createDemoInspectionDraft('blade')
+
+      expect(draft.inspectedOn).toBe('2026-11-28')
+      expect(resolveDemoHealth({ ...draft, startedAt: '2026-11-28T10:00', endedAt: '2026-11-28T10:30' })).toEqual({
+        hiBefore: expect.any(Number),
+        hiAfter: expect.any(Number),
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('이전 시연 레코드의 원래 문구만 증상과 원인으로 분리한다', async () => {
+    const storage = memoryStorage()
+    const demo = demoSeedInspections.find((record) => record.id === 'demo-seed-02')!
+    const oldDemo = { ...demo, cause: '커팅날 마모 및 절삭 진동 증가', suspectedCause: undefined }
+    const pdf = {
+      ...oldDemo,
+      id: 'old-pdf',
+      source: 'demo-pdf' as const,
+      demoKey: 'demo-pdf-03',
+      cause: '절삭 중 진동 증가 및 커팅날 마모',
+      documentId: 'original-pdf',
+      confirmedBy: '테스트 확정자',
+    }
+    const edited = { ...pdf, id: 'edited-pdf', lastEditedBy: '테스트 수정자' }
+    const direct = { ...oldDemo, id: 'user-record', source: 'user' as const }
+    storage.setItem(INSPECTION_STORAGE_KEY_V2, JSON.stringify({ version: 2, records: [oldDemo, pdf, edited, direct] }))
+    const repo = createInspectionRepositoryV2(() => storage, demoSeedInspections, resolveDemoHealth, normalizeStoredDemoInspection)
+    const records = repo.getSnapshot().records
+    expect(records.find((record) => record.id === oldDemo.id)).toMatchObject({ cause: '절삭 중 진동 증가', suspectedCause: '커팅날 마모' })
+    expect(records.find((record) => record.id === pdf.id)).toEqual({ ...pdf, cause: '절삭 중 진동 증가', suspectedCause: '커팅날 마모' })
+    expect(records.find((record) => record.id === edited.id)?.cause).toBe(edited.cause)
+    expect(records.find((record) => record.id === direct.id)?.cause).toBe(direct.cause)
+  })
+
   it('초기 2건에서 PDF 등록 후 5건으로 증가한다', async () => {
     const storage = memoryStorage()
 

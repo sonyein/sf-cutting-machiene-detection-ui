@@ -7,7 +7,8 @@ import SensorChart from '../src/components/SensorChart'
 import HealthTrend from '../src/components/HealthTrend'
 import { sensorRepository } from '../src/services/sensorRepository'
 import { equipmentRepository } from '../src/services/equipmentRepository'
-import { demoEquipment as mockEquipment, SAMPLE_INTERVAL } from '../src/data/demoScenario'
+import { demoEquipment as mockEquipment, demoSeedInspections, getDemoReadings, getInspectionHiRange, SAMPLE_INTERVAL } from '../src/data/demoScenario'
+import { parseKstDateTime } from '../src/domain/inspectionV2'
 import { signalWindow } from '../src/domain/signal'
 
 type LineProps = { data: ChartData<'line'>; options: ChartOptions<'line'>; 'aria-label'?: string }
@@ -59,4 +60,32 @@ it('HI 차트는 선택 기간의 실제 시작·기준 시각을 축 경계로 
     expect(plotted.options.animation).toBe(false)
     expect(plotted.options.scales?.y?.title?.text).toBe('HI (0~1, 무단위)')
   }
+})
+
+it('과거 점검 그래프는 선택한 비가동 전후 데이터와 측정 공백을 보여준다', async () => {
+  const record = demoSeedInspections.find((item) => item.inspectedOn === '2026-11-20')!
+  const point = mockEquipment.points.find((item) => item.id === record.pointId)!
+  const range = getInspectionHiRange(record)!
+  const start = parseKstDateTime(record.startedAt)!
+  const end = parseKstDateTime(record.endedAt)!
+  const hour = 60 * 60_000
+  expect(range).toEqual({ start: start - hour, end: end + hour })
+
+  await act(async () => { root.render(<HealthTrend points={[point]} selected={point.id} range={range} records={[record]} />) })
+
+  const expected = getDemoReadings(point.id)
+    .filter((reading) => reading.timestamp >= range.start && reading.timestamp <= range.end)
+    .map((reading) => ({ x: reading.timestamp, y: reading.value }))
+  expect(plotted.data.datasets[0].data).toEqual(expected)
+  expect(expected.some(({ x }) => x < start)).toBe(true)
+  expect(expected.some(({ x }) => x >= end)).toBe(true)
+  expect(expected.some(({ x }) => x >= start && x < end)).toBe(false)
+  expect(plotted.data.datasets[0].spanGaps).toBe(SAMPLE_INTERVAL)
+  expect(plotted.options.scales?.x?.min).toBe(range.start)
+  expect(plotted.options.scales?.x?.max).toBe(range.end)
+  expect(plotted['aria-label']).toContain('비가동 기록 1건')
+
+  expect(getInspectionHiRange({ ...record, endedAt: null })).toEqual({ start: start - hour, end: start })
+  expect(getInspectionHiRange({ ...record, startedAt: null })).toBeNull()
+  expect(getInspectionHiRange({ ...record, startedAt: '2026-11-30T08:00', endedAt: '2026-11-30T08:30' })).toBeNull()
 })

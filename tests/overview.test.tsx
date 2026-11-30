@@ -40,9 +40,10 @@ function button(text: string): HTMLButtonElement {
 }
 
 describe('설비 전체 진단 화면의 사용자 흐름', () => {
-  it('가상 데이터 표시와 4개 진단 지점을 렌더링한다', () => {
+  it('공통 상단에 시연 환경을 표시하고 HI와 4개 진단 지점을 렌더링한다', () => {
     expect(container.querySelector('h1')?.textContent).toBe('설비 전체 진단')
-    expect(container.textContent).toContain('실제 설비와 연결되지 않았습니다.')
+    expect(container.querySelector('header')?.textContent).toContain('시연 환경')
+    expect(container.querySelector('main')?.textContent).toContain('HI 기준 시각 2026.11.29 09:30 KST')
     expect(container.querySelectorAll('button[aria-pressed][aria-label*="HI "]')).toHaveLength(4)
     expect(container.textContent).toContain('0.78')
   })
@@ -83,11 +84,41 @@ describe('설비 전체 진단 화면의 사용자 흐름', () => {
   })
 
   it('그래프 기간을 변경하고 선택 상태와 그래프 입력을 갱신한다', async () => {
+    expect(button('7일').getAttribute('aria-pressed')).toBe('true')
+    await act(async () => { button('24시간').click() })
+    expect(container.querySelector('[data-testid="trend"]')?.getAttribute('data-period')).toBe('24h')
     await act(async () => { button('7일').click() })
     expect(button('7일').getAttribute('aria-pressed')).toBe('true')
     expect(button('24시간').getAttribute('aria-pressed')).toBe('false')
     expect(container.querySelector('[data-testid="trend"]')?.getAttribute('data-period')).toBe('7d')
     expect(container.textContent).toContain('2026.11.22 09:30–11.29 09:30 (KST)')
+  })
+
+  it('판단 근거 설명은 마우스와 키보드로 열고 클릭으로 고정할 수 있다', async () => {
+    const trigger = container.querySelector<HTMLButtonElement>('[aria-label="판단 근거 설명"]')!
+    const tooltip = () => document.querySelector<HTMLElement>('[role="tooltip"]')
+
+    expect(tooltip()).toBeNull()
+    await act(async () => { trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) })
+    expect(tooltip()?.textContent).toContain('특징값을 기준값과 비교합니다.')
+    await act(async () => { trigger.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: tooltip() })) })
+    expect(tooltip()).not.toBeNull()
+    await act(async () => { tooltip()?.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })) })
+    expect(tooltip()).toBeNull()
+
+    await act(async () => { trigger.focus() })
+    expect(tooltip()).not.toBeNull()
+    expect(trigger.getAttribute('aria-describedby')).toBe(tooltip()?.id)
+    await act(async () => { trigger.click() })
+    await act(async () => { trigger.blur() })
+    expect(tooltip()).not.toBeNull()
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(tooltip()).toBeNull()
+
+    await act(async () => { trigger.click() })
+    expect(tooltip()).not.toBeNull()
+    await act(async () => { container.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })) })
+    expect(tooltip()).toBeNull()
   })
 
   it('HI 기준 모달을 열고 닫는다', async () => {
@@ -104,6 +135,7 @@ describe('설비 전체 진단 화면의 사용자 흐름', () => {
     expect(window.location.hash).toBe('#/diagnosis/feed')
     expect(container.querySelector('h1')?.textContent).toBe('이송 / 정렬부')
     expect(container.textContent).toContain('센서 원신호')
+    expect(container.querySelector('main')?.textContent).toContain('HI 기준 시각 2026.11.29 09:30 KST')
     expect(container.textContent).not.toContain('디자인 검수 단계')
     await act(async () => { container.querySelector<HTMLAnchorElement>('.skip-link')!.click() })
     expect(window.location.hash).toBe('#/diagnosis/feed')

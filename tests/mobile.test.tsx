@@ -65,6 +65,9 @@ it.each([1440, 390, 320])('%ipx 조건에서 기존 선택 요약 한 개를 해
   expect(container.querySelectorAll('#selected-point-heading')).toHaveLength(1)
   expect(summary.querySelector('h3')?.textContent).toBe('모터 / 회전체')
   expect(summary.closest('[aria-labelledby="diagram-heading"]') !== null).toBe(viewport <= 760)
+  const motorInList = Array.from(container.querySelectorAll<HTMLButtonElement>('[aria-label="진단 지점 선택"] button')).find((item) => item.textContent?.includes('모터'))!
+  await click(motorInList)
+  expect(scroll.mock.contexts.includes(summary)).toBe(viewport <= 760)
   await resize(viewport > 760 ? 320 : 1440)
   summary = container.querySelector('[aria-live="polite"]')!
   expect(container.querySelectorAll('#selected-point-heading')).toHaveLength(1)
@@ -177,6 +180,7 @@ it.each([390, 320])('%ipx 입력 저장→이력 이동→앱 재생성 후 긴 
     '진동 감소 확인',
   )
 
+  await change('#inspection-author', '테스트 확인자')
   await click(button('기록 저장'))
 
   expect(
@@ -253,6 +257,7 @@ it.each([390, 320])('%ipx 네 상세 지점에서 센서 전환·재생·속도�
     await change('[aria-label="원신호 재생 위치"]', '45.2'); await click(button('최근 10초'))
     expect(container.querySelector('output')?.textContent).toBe('00:45.2 / 02:00.0')
     expect(container.textContent).toContain('분석 구간 00:35.2–00:45.2')
-    expect(container.textContent).toContain('실제 모델과 연결되지 않았습니다.')
+    expect(container.querySelector('header')?.textContent).toContain('시연 환경')
+    expect(container.querySelector('main')?.textContent).toContain('HI 기준 시각 2026.11.29 09:30 KST')
   }
 })

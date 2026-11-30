@@ -13,16 +13,19 @@ import type {
 } from '../domain/inspectionV2'
 
 import {
-  createInspectionDraft,
+  inspectionAuthorError,
+  inspectionResultPlaceholder,
   validateInspectionV2,
   normalizeDraft,
 } from '../domain/inspectionV2'
+import { createDemoInspectionDraft } from '../data/demoScenario'
 
 import {
   demoInspectionRepository,
 } from '../services/demoInspectionRepository'
 
 import { InspectionFields } from './InspectionFields'
+import { InspectionAuthorField } from './InspectionAuthorField'
 import PdfImportPanel from './PdfImportPanel'
 import { Dialog } from './Dialog'
 import styles from './InspectionModal.module.css'
@@ -30,6 +33,7 @@ import styles from './InspectionModal.module.css'
 interface Props {
   points: DiagnosticPoint[]
   initialPoint: PointId
+  initialMode: 'pdf' | 'direct'
   record?: InspectionRecordV2
   onClose: () => void
   onSaved: (record: InspectionRecordV2) => void
@@ -39,33 +43,44 @@ interface Props {
 export default function InspectionModal({
   points,
   initialPoint,
+  initialMode,
   record,
   onClose,
   onSaved,
   onDeleted,
 }: Props) {
   const [tab, setTab] = useState<'pdf' | 'direct'>(
-    record ? 'direct' : 'pdf',
+    record ? 'direct' : initialMode,
   )
 
-  const [draft, setDraft] =
+  const [initialDraft] =
     useState<InspectionDraftV2>(
       () => record
         ? normalizeDraft(record)
-        : createInspectionDraft(initialPoint),
+        : createDemoInspectionDraft(initialPoint),
     )
+  const [draft, setDraft] = useState(initialDraft)
+  const [pdfDirty, setPdfDirty] = useState(false)
 
   const [errors, setErrors] =
     useState<InspectionErrors>({})
 
   const [saveError, setSaveError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [author, setAuthor] = useState('')
+  const [authorError, setAuthorError] = useState('')
+  const authorRole = record ? '수정자' : '확정자'
 
   const [confirmDelete, setConfirmDelete] =
     useState(false)
 
   function close() {
-    if (!busy) onClose()
+    if (busy) return
+
+    const directDirty = JSON.stringify(normalizeDraft(draft)) !== JSON.stringify(initialDraft) || Boolean(author.trim())
+    if ((directDirty || pdfDirty) && !window.confirm('작성 중인 내용을 저장하지 않고 닫을까요?')) return
+
+    onClose()
   }
 
   function updateDraft(
@@ -105,6 +120,13 @@ export default function InspectionModal({
       return
     }
 
+    const nameError = inspectionAuthorError(author, authorRole)
+    setAuthorError(nameError)
+    if (nameError) {
+      document.getElementById('inspection-author')?.focus()
+      return
+    }
+
     setBusy(true)
 
     try {
@@ -112,9 +134,12 @@ export default function InspectionModal({
         ? await demoInspectionRepository.update(
             record.id,
             draft,
+            author,
           )
         : await demoInspectionRepository.save(
             draft,
+            undefined,
+            author,
           )
 
       onSaved(saved)
@@ -166,16 +191,20 @@ export default function InspectionModal({
           <button
             type="button"
             role="tab"
+            id="inspection-pdf-tab"
+            aria-controls="inspection-pdf-panel"
             aria-selected={tab === 'pdf'}
             disabled={busy}
             onClick={() => setTab('pdf')}
           >
-            PDF 자동 입력
+            PDF 불러오기
           </button>
 
           <button
             type="button"
             role="tab"
+            id="inspection-direct-tab"
+            aria-controls="inspection-direct-panel"
             aria-selected={tab === 'direct'}
             disabled={busy}
             onClick={() => setTab('direct')}
@@ -185,123 +214,131 @@ export default function InspectionModal({
         </div>
       )}
 
-      {!record && tab === 'pdf' ? (
-        <PdfImportPanel
-          points={points}
-          busy={busy}
-          setBusy={setBusy}
-          onClose={close}
-          onSaved={onSaved}
-        />
-      ) : (
-        <form
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault()
-            void save()
-          }}
-        >
-          <div className={styles.body}>
-            <p className={styles.note}>
-              비가동 일시와 진단 지점을 기준으로
-              가상 HI 시계열을 자동 조회합니다.
-            </p>
+      {!record && (
+        <div id="inspection-pdf-panel" role="tabpanel" aria-labelledby="inspection-pdf-tab" hidden={tab !== 'pdf'}>
+          <PdfImportPanel
+            points={points}
+            busy={busy}
+            setBusy={setBusy}
+            onClose={close}
+            onSaved={onSaved}
+            onDraftChange={setPdfDirty}
+          />
+        </div>
+      )}
+      <form
+        id="inspection-direct-panel"
+        role={record ? undefined : 'tabpanel'}
+        aria-labelledby={record ? undefined : 'inspection-direct-tab'}
+        hidden={tab !== 'direct'}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save()
+        }}
+      >
+        <div className={styles.body}>
+          <fieldset
+            className={styles.reviewFields}
+            disabled={busy}
+          >
+            <InspectionFields
+              points={points}
+              draft={draft}
+              errors={errors}
+              resultPlaceholder={inspectionResultPlaceholder(record?.source)}
+              onChange={updateDraft}
+            />
+          </fieldset>
 
-            <fieldset
-              className={styles.reviewFields}
-              disabled={busy}
-            >
-              <InspectionFields
-                points={points}
-                draft={draft}
-                errors={errors}
-                onChange={updateDraft}
-              />
-            </fieldset>
+          <InspectionAuthorField
+            role={authorRole}
+            name={author}
+            error={authorError}
+            disabled={busy}
+            onChange={(name) => {
+              setAuthor(name)
+              setAuthorError('')
+            }}
+          />
 
-            <p className={styles.note}>
-              해당 시점의 HI 데이터가 없으면
-              미수집으로 표시합니다.
-            </p>
+          {confirmDelete && (
+            <div className={styles.deleteConfirm}>
+              <strong>
+                이 기록을 삭제할까요?
+              </strong>
 
-            {confirmDelete && (
-              <div className={styles.deleteConfirm}>
-                <strong>
-                  이 기록을 삭제할까요?
-                </strong>
-
-                <p>
-                  삭제한 기록은 복구할 수 없습니다.
-                </p>
-
-                <div>
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy}
-                    onClick={() =>
-                      setConfirmDelete(false)
-                    }
-                  >
-                    삭제 취소
-                  </button>
-
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy}
-                    onClick={() => void remove()}
-                  >
-                    삭제 확인
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {saveError && (
-              <p className="error-notice" role="alert">
-                {saveError}
+              <p>
+                삭제한 기록은 복구할 수 없습니다.
               </p>
-            )}
-          </div>
 
-          <div className={styles.footer}>
-            {record && (
-              <button
-                type="button"
-                className={`text-button ${styles.deleteButton}`}
-                disabled={busy}
-                onClick={() =>
-                  setConfirmDelete(true)
-                }
-              >
-                기록 삭제
-              </button>
-            )}
+              <div>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() =>
+                    setConfirmDelete(false)
+                  }
+                >
+                  삭제 취소
+                </button>
 
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => void remove()}
+                >
+                  삭제 확인
+                </button>
+              </div>
+            </div>
+          )}
+
+          {saveError && (
+            <p className="error-notice" role="alert">
+              {saveError}
+            </p>
+          )}
+        </div>
+
+        <div className={styles.footer}>
+          {record && (
             <button
               type="button"
-              className="button"
+              className={`text-button ${styles.deleteButton}`}
               disabled={busy}
-              onClick={close}
+              onClick={() =>
+                setConfirmDelete(true)
+              }
             >
-              취소
+              기록 삭제
             </button>
+          )}
 
-            <button
-              type="submit"
-              className="button primary"
-              disabled={busy || confirmDelete}
-            >
-              {busy
-                ? '처리 중…'
-                : record
-                  ? '변경사항 저장'
-                  : '기록 저장'}
-            </button>
-          </div>
-        </form>
-      )}
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            onClick={close}
+          >
+            취소
+          </button>
+
+          <button
+            type="submit"
+            className="button primary"
+            disabled={busy || confirmDelete}
+          >
+            {busy
+              ? '처리 중…'
+              : record
+                ? '변경사항 저장'
+                : '기록 저장'}
+          </button>
+        </div>
+      </form>
     </Dialog>
   )
 }

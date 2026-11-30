@@ -21,7 +21,7 @@ export const INSPECTION_OUTCOMES = {
   resolved: '조치 완료',
   improved: '상태 개선',
   monitoring: '경과 관찰',
-  unknown: '미확인',
+  unknown: '담당자 확인 전',
 } as const
 
 export type DowntimeType = keyof typeof DOWNTIME_TYPES
@@ -41,6 +41,7 @@ export interface InspectionDraftV2 {
   assignee: string
   downtimeType: DowntimeType
   cause: string
+  suspectedCause?: string
   action: string
   result: string
   outcome: InspectionOutcome
@@ -50,6 +51,8 @@ export interface InspectionRecordV2 extends InspectionDraftV2 {
   id: string
   createdAt: string
   updatedAt: string
+  confirmedBy?: string
+  lastEditedBy?: string
   hiBefore: number | null
   hiAfter: number | null
   source: InspectionSource
@@ -83,6 +86,24 @@ export interface InspectionImportItem {
 export type InspectionErrors = Partial<
   Record<keyof InspectionDraftV2, string>
 >
+
+export const INSPECTION_AUTHOR_MAX_LENGTH = 80
+
+export function inspectionAuthorError(
+  name: string,
+  role: '확정자' | '수정자',
+): string {
+  const length = name.trim().length
+  if (!length) return `${role} 이름을 입력하세요.`
+  if (length > INSPECTION_AUTHOR_MAX_LENGTH) {
+    return `${role} 이름은 ${INSPECTION_AUTHOR_MAX_LENGTH}자 이내로 입력하세요.`
+  }
+  return ''
+}
+
+export function inspectionResultPlaceholder(source?: InspectionSource) {
+  return source === 'demo-pdf' ? '원본에 없음' : '결과 미입력'
+}
 
 // 날짜 및 일시는 한국 표준시(KST)를 기준으로 관리
 // startedAt / endedAt: YYYY-MM-DDTHH:mm
@@ -129,6 +150,7 @@ export function createInspectionDraft(
     assignee: '',
     downtimeType: 'unknown',
     cause: '',
+    suspectedCause: '',
     action: '',
     result: '',
     outcome: 'unknown',
@@ -189,8 +211,8 @@ export function validateInspectionV2(
     errors.outcome = '조치 상태를 확인하세요.'
   }
 
-  for (const field of ['cause', 'action', 'result'] as const) {
-    if (draft[field].trim().length > 2000) {
+  for (const field of ['cause', 'suspectedCause', 'action', 'result'] as const) {
+    if ((draft[field] ?? '').trim().length > 2000) {
       errors[field] = '2,000자 이내로 입력하세요.'
     }
   }
@@ -209,6 +231,7 @@ export function normalizeDraft(
     assignee: draft.assignee.trim(),
     downtimeType: draft.downtimeType,
     cause: draft.cause.trim(),
+    suspectedCause: draft.suspectedCause?.trim() ?? '',
     action: draft.action.trim(),
     result: draft.result.trim(),
     outcome: draft.outcome,
@@ -268,6 +291,16 @@ export function isInspectionRecordV2(
   if (
     r.legacy !== undefined &&
     !isLegacyInspectionRecord(r.legacy)
+  ) {
+    return false
+  }
+
+  if (
+    (r.suspectedCause !== undefined && typeof r.suspectedCause !== 'string') ||
+    (r.confirmedBy !== undefined &&
+      (typeof r.confirmedBy !== 'string' || inspectionAuthorError(r.confirmedBy, '확정자'))) ||
+    (r.lastEditedBy !== undefined &&
+      (typeof r.lastEditedBy !== 'string' || inspectionAuthorError(r.lastEditedBy, '수정자')))
   ) {
     return false
   }

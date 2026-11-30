@@ -16,5 +16,5 @@
 .tooltip > div { margin-top: 5px; display: flex; justify-content: space-between; gap: 8px; }
 .tooltip b { font-variant-numeric: tabular-nums; font-weight: 600; }
 .tooltipStatus { color: var(--status-color); font-size: 12px; }
-.caption { display: flex; justify-content: space-between; gap: 16px; margin: 0 12px; padding: 8px 0 12px; color: var(--secondary); font-size: 12px; border-top: 1px solid #f2f4f6; }
-@media (max-width: 600px) { .container { padding: 8px 0 0; } .annotation { font-size: 12px; } .caption { flex-direction: column; gap: 4px; margin: 0 16px; } .pin { width: 25px; height: 25px; font-size: 12px; } }
+.caption { margin: 0 12px; padding: 8px 0 12px; color: var(--secondary); font-size: 12px; border-top: 1px solid #f2f4f6; }
+@media (max-width: 600px) { .container { padding: 8px 0 0; } .annotation { font-size: 12px; } .caption { margin: 0 16px; } .pin { width: 25px; height: 25px; font-size: 12px; } }

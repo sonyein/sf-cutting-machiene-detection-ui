@@ -22,6 +22,6 @@ export const MachineDiagram = memo(function MachineDiagram({ points, selected, o
         </div>
       })}
     </div>
-    <div className={styles.caption}><span>설비 개념 구조도</span><span>번호를 선택하면 해당 지점의 진단 요약이 표시됩니다.</span></div>
+    <div className={styles.caption}>설비 개념 구조도</div>
   </div>
 })

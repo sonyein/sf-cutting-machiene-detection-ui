@@ -11,6 +11,7 @@ import {
 } from '../domain/signal'
 
 export const DIAGNOSIS_WINDOW_SECONDS = 30
+export const DIAGNOSIS_EVIDENCE_DESCRIPTION = `기록 마지막 ${DIAGNOSIS_WINDOW_SECONDS}초의 센서 신호에서 계산한 RMS·첨도 등의 특징값을 기준값과 비교합니다.`
 
 type DiagnosisSignal = Pick<
   SensorSignal,
@@ -28,7 +29,6 @@ type SensorEvaluation = {
 type Guidance = {
   evidence: string[]
   action: string
-  summary: string
 }
 
 // Illustrative inspection rules.
@@ -135,9 +135,7 @@ export function evaluateSensor(
       )
     })
 
-    details.push(
-      `기준 밖 - ${values.join(' / ')}`,
-    )
+    details.push('기준 밖', ...values)
   } else if (!missing) {
     const first = comparisons[0]
     const unit = first.rule.unit
@@ -145,7 +143,8 @@ export function evaluateSensor(
       : ''
 
     details.push(
-      `기준 이내 - ${first.rule.label} ` +
+      '기준 이내',
+      `${first.rule.label} ` +
       `${first.value!.toFixed(2)}${unit}` +
       (comparisons.length > 1 ? ' 등' : ''),
     )
@@ -167,7 +166,7 @@ export function evaluateSensor(
     outside,
     missing,
     evidence:
-      `${config.label}: ${details.join(' / ')}`,
+      `${config.label}: ${details.join('\n')}`,
   }
 }
 
@@ -202,14 +201,6 @@ export function buildGuidance(
     actions.push('정기 점검 유지')
   }
 
-  const summary = abnormal.length
-    ? `${abnormal
-        .map((item) => item.label)
-        .join('·')} 특징값 기준 밖`
-    : missing
-      ? '특징값 확인 필요'
-      : '특징값 기준 이내'
-
   return {
     evidence: evaluations.length
       ? evaluations.map((item) => item.evidence)
@@ -217,7 +208,6 @@ export function buildGuidance(
 
     action: [...new Set(actions)].join(' / '),
 
-    summary,
   }
 }
 
